@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
@@ -70,6 +71,7 @@ public class ReceptionController {
     public ReceptionDto create(@RequestBody ReceptionRequest request,Authentication auth){
         validateHeader(request);
         SalesOrder order=findEligibleOrder(request.salesOrderId());
+        validateRequestedBalance(order,null,request.rolls());
         FabricReception reception=new FabricReception();
         reception.setReceptionNumber("REC-"+String.format("%06d",receptions.nextNumber()));
         reception.setSalesOrderId(order.getId());reception.setClientId(order.getClientId());reception.setStatus("DRAFT");
@@ -87,11 +89,12 @@ public class ReceptionController {
     @PreAuthorize("hasAuthority('RECEPTIONS_WRITE')")
     public ReceptionDto update(@PathVariable UUID id,@RequestBody ReceptionRequest request,Authentication auth){
         validateHeader(request);
+        SalesOrder order=lockReceptionOrder(id);
         FabricReception reception=findReception(id);
         if(!EDITABLE.contains(reception.getStatus()))throw new IllegalArgumentException("La recepción ya no admite cambios");
         if(!Objects.equals(reception.getSalesOrderId(),request.salesOrderId()))throw new IllegalArgumentException("El pedido de una recepción no puede cambiarse");
         if(request.versionNo()==null||request.versionNo()!=reception.getVersionNo())throw new IllegalArgumentException("La recepción fue modificada por otro usuario; actualice la pantalla antes de continuar");
-        SalesOrder order=orders.findById(reception.getSalesOrderId()).orElseThrow();
+        validateRequestedBalance(order,id,request.rolls());
         copyHeader(request,reception);reception.setVersionNo(reception.getVersionNo()+1);
         saveRolls(reception,request.rolls(),order);
         recalculate(reception);reception=receptions.save(reception);
@@ -103,6 +106,7 @@ public class ReceptionController {
     @Transactional
     @PreAuthorize("hasAuthority('RECEPTIONS_WRITE')")
     public ReceptionDto status(@PathVariable UUID id,@RequestBody StatusRequest request,Authentication auth){
+        SalesOrder order=lockReceptionOrder(id);
         FabricReception reception=findReception(id);String from=reception.getStatus(),target=normal(request.status());
         Map<String,Set<String>> allowed=Map.of(
                 "DRAFT",Set.of("IN_INSPECTION","CANCELLED"),
@@ -111,15 +115,16 @@ public class ReceptionController {
                 "RELEASED",Set.of(),"CANCELLED",Set.of());
         if(!allowed.getOrDefault(from,Set.of()).contains(target))throw new IllegalArgumentException("Cambio de estado no permitido: "+from+" → "+target);
         List<ReceptionRoll> receptionRolls=rolls.findByReceptionIdOrderByLineNo(id);
-        if("IN_INSPECTION".equals(target)&&receptionRolls.isEmpty())throw new IllegalArgumentException("Registre al menos un rollo antes de iniciar la inspección");
+        if("IN_INSPECTION".equals(target)){
+            if(receptionRolls.isEmpty())throw new IllegalArgumentException("Registre al menos un rollo antes de iniciar la inspección");
+            validateStoredBalance(order,id,receptionRolls);
+        }
         if("OBSERVED".equals(target)&&receptionRolls.stream().noneMatch(r->Set.of("OBSERVED","REJECTED").contains(r.getInspectionStatus())))throw new IllegalArgumentException("Marque al menos un rollo como observado o rechazado");
         if("RELEASED".equals(target)){
             requireAuthority(auth,"RECEPTIONS_RELEASE");
             if(receptionRolls.isEmpty())throw new IllegalArgumentException("No se puede liberar una recepción sin rollos");
             if(receptionRolls.stream().anyMatch(r->!"INSPECTED".equals(r.getInspectionStatus())))throw new IllegalArgumentException("Todos los rollos deben estar inspeccionados y sin observaciones antes de liberar");
-            SalesOrder order=orders.findById(reception.getSalesOrderId()).orElseThrow();
-            Map<UUID,SalesOrderItem> itemMap=orderItems.findBySalesOrderIdOrderByLineNo(order.getId()).stream().collect(Collectors.toMap(SalesOrderItem::getId,Function.identity()));
-            receptionRolls.forEach(r->validateMeasurements(r,itemMap.get(r.getSalesOrderItemId())));
+            validateStoredBalance(order,id,receptionRolls);
             reception.setReleasedAt(OffsetDateTime.now());
         }
         reception.setStatus(target);reception.setVersionNo(reception.getVersionNo()+1);reception=receptions.save(reception);
@@ -158,8 +163,13 @@ public class ReceptionController {
     }
 
     private FabricReception findReception(UUID id){return receptions.findById(id).orElseThrow();}
+    private SalesOrder lockReceptionOrder(UUID receptionId){
+        // Bloquea el pedido antes de leer el estado y la versión de la recepción.
+        UUID orderId=receptions.findSalesOrderIdById(receptionId).orElseThrow();
+        return orders.findLockedById(orderId).orElseThrow();
+    }
     private SalesOrder findEligibleOrder(UUID id){
-        if(id==null)throw new IllegalArgumentException("Seleccione el pedido que se recibirá");SalesOrder order=orders.findById(id).orElseThrow();
+        if(id==null)throw new IllegalArgumentException("Seleccione el pedido que se recibirá");SalesOrder order=orders.findLockedById(id).orElseThrow();
         if(!Set.of("READY_FOR_RECEPTION","PARTIALLY_RECEIVED").contains(order.getStatus()))throw new IllegalArgumentException("El pedido debe estar habilitado para recepción");
         return order;
     }
@@ -205,6 +215,41 @@ public class ReceptionController {
         if("M".equals(unit)&&roll.getMeters().compareTo(BigDecimal.ZERO)<=0)throw new IllegalArgumentException("El rollo "+roll.getLineNo()+" requiere metros mayores que cero porque el pedido está en m");
         if("SERVICIO".equals(unit))throw new IllegalArgumentException("Una partida por servicio no admite recepción física de rollos");
     }
+    private void validateRequestedBalance(SalesOrder order,UUID excludedReceptionId,List<RollRequest> requested){
+        List<ReceptionRoll> proposed=new ArrayList<>();int line=0;
+        for(RollRequest request:requested){
+            line++;ReceptionRoll roll=new ReceptionRoll();roll.setLineNo(line);roll.setSalesOrderItemId(request.salesOrderItemId());
+            BigDecimal gross=nonNegative(request.grossKg(),"Peso bruto",line),tare=nonNegative(request.tareKg(),"Tara",line);
+            if(gross.compareTo(tare)<0)throw new IllegalArgumentException("En el rollo "+line+", el peso bruto no puede ser menor que la tara");
+            roll.setNetKg(gross.subtract(tare));roll.setMeters(nonNegative(request.meters(),"Metros",line));proposed.add(roll);
+        }
+        validateStoredBalance(order,excludedReceptionId,proposed);
+    }
+    private void validateStoredBalance(SalesOrder order,UUID excludedReceptionId,List<ReceptionRoll> proposed){
+        Map<UUID,SalesOrderItem> items=orderItems.findBySalesOrderIdOrderByLineNo(order.getId()).stream().collect(Collectors.toMap(SalesOrderItem::getId,Function.identity()));
+        Map<UUID,BigDecimal> current=new LinkedHashMap<>();
+        for(ReceptionRoll roll:proposed){
+            SalesOrderItem item=items.get(roll.getSalesOrderItemId());
+            if(item==null)throw new IllegalArgumentException("El rollo "+roll.getLineNo()+" no corresponde a una partida del pedido");
+            validateMeasurements(roll,item);
+            current.merge(item.getId(),measurement(roll,item),BigDecimal::add);
+        }
+        Map<UUID,BigDecimal> previous=new HashMap<>();
+        // Los borradores también ocupan saldo; una cancelación vuelve a dejarlo disponible.
+        for(FabricReception other:receptions.findBySalesOrderId(order.getId())){
+            if("CANCELLED".equals(other.getStatus())||Objects.equals(other.getId(),excludedReceptionId))continue;
+            for(ReceptionRoll roll:rolls.findByReceptionIdOrderByLineNo(other.getId())){
+                if(current.containsKey(roll.getSalesOrderItemId()))previous.merge(roll.getSalesOrderItemId(),measurement(roll,items.get(roll.getSalesOrderItemId())),BigDecimal::add);
+            }
+        }
+        for(Map.Entry<UUID,BigDecimal> entry:current.entrySet()){
+            SalesOrderItem item=items.get(entry.getKey());BigDecimal received=previous.getOrDefault(item.getId(),BigDecimal.ZERO);
+            if(received.add(entry.getValue()).compareTo(item.getQuantity())>0){
+                BigDecimal remaining=item.getQuantity().subtract(received).max(BigDecimal.ZERO);
+                throw new IllegalArgumentException("La partida #"+item.getLineNo()+" excede el saldo disponible. Pendiente: "+remaining.stripTrailingZeros().toPlainString()+" "+item.getUnit()+"; esta recepción: "+entry.getValue().stripTrailingZeros().toPlainString()+" "+item.getUnit()+". Revise la partida o corrija la recepción anterior.");
+            }
+        }
+    }
     private void recalculate(FabricReception reception){
         List<ReceptionRoll> list=rolls.findByReceptionIdOrderByLineNo(reception.getId());reception.setRollCount(list.size());
         reception.setTotalDeclaredKg(sum(list,ReceptionRoll::getDeclaredKg));reception.setTotalGrossKg(sum(list,ReceptionRoll::getGrossKg));reception.setTotalTareKg(sum(list,ReceptionRoll::getTareKg));reception.setTotalNetKg(sum(list,ReceptionRoll::getNetKg));reception.setTotalMeters(sum(list,ReceptionRoll::getMeters));
@@ -235,7 +280,7 @@ public class ReceptionController {
     private AttachmentDto attachmentDto(ReceptionAttachment a){return new AttachmentDto(a.getId(),a.getRollId(),a.getOriginalName(),a.getContentType(),a.getSizeBytes(),a.getUploadedBy(),a.getCreatedAt());}
     private void requireAuthority(Authentication auth,String authority){if(auth==null||auth.getAuthorities().stream().noneMatch(a->authority.equals(a.getAuthority())))throw new IllegalArgumentException("No tiene permiso para liberar recepciones");}
     private static BigDecimal sum(List<ReceptionRoll> rows,Function<ReceptionRoll,BigDecimal> fn){return rows.stream().map(fn).filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add);}
-    private static BigDecimal nonNegative(BigDecimal value,String field,int line){BigDecimal v=value==null?BigDecimal.ZERO:value;if(v.compareTo(BigDecimal.ZERO)<0)throw new IllegalArgumentException(field+" no puede ser negativo en el rollo "+line);return v;}
+    private static BigDecimal nonNegative(BigDecimal value,String field,int line){BigDecimal v=value==null?BigDecimal.ZERO:value;if(v.compareTo(BigDecimal.ZERO)<0)throw new IllegalArgumentException(field+" no puede ser negativo en el rollo "+line);return v.setScale(3,RoundingMode.HALF_UP);}
     private static BigDecimal positiveOrNull(BigDecimal value,String field,int line){if(value==null)return null;if(value.compareTo(BigDecimal.ZERO)<=0)throw new IllegalArgumentException(field+" debe ser mayor que cero en el rollo "+line);return value;}
     private static String trim(String value,int max){String v=blankToNull(value);return v==null?null:(v.length()>max?v.substring(0,max):v);}
     private static String blankToNull(String value){return value==null||value.trim().isEmpty()?null:value.trim();}
