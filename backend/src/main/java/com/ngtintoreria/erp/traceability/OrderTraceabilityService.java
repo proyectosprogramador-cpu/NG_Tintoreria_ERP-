@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -37,6 +38,7 @@ import static com.ngtintoreria.erp.traceability.TraceLabels.*;
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class OrderTraceabilityService {
     static final ZoneId TIME_ZONE = ZoneId.of("America/Lima");
+    private static final Duration MILESTONE_EVENT_WINDOW = Duration.ofSeconds(2);
     private static final Pattern DOCUMENT_NUMBER = Pattern.compile("(?i)(?:(PED|COT)[-\\s]*)?(\\d+)");
     private static final String SUMMARY_FROM = """
             from sales_orders o join clients c on c.id=o.client_id
@@ -801,7 +803,15 @@ public class OrderTraceabilityService {
         void milestone(String stage, Map<String, Object> row, String reference, String timeColumn, String actorColumn,
                        String action, List<Map<String, Object>> history, String eventOrStatus) {
             String time = s(row, timeColumn);
-            boolean recorded = recordedAt(history, eventOrStatus, time);
+            // El hito y su transición se guardan por separado; sólo se omite si hay una coincidencia inequívoca.
+            boolean recorded = time != null && history.stream()
+                    .filter(e -> eventOrStatus.equals(s(e, "event_type"))
+                            || (eventOrStatus.equals(s(e, "to_status")) && !eventOrStatus.equals(s(e, "from_status"))))
+                    .filter(e -> !"production".equals(stage) || !"actual_start".equals(timeColumn)
+                            || "PLANNED".equals(s(e, "from_status")))
+                    .filter(e -> s(e, "created_at") != null && Duration.between(Instant.parse(time),
+                            Instant.parse(s(e, "created_at"))).abs().compareTo(MILESTONE_EVENT_WINDOW) <= 0)
+                    .limit(2).count() == 1;
             if (time != null && !recorded) event(s(row, "id") + ":" + timeColumn, stage, reference, time,
                     actorColumn == null ? null : s(row, actorColumn), action, null);
         }
@@ -825,3 +835,4 @@ public class OrderTraceabilityService {
         }
     }
 }
+
