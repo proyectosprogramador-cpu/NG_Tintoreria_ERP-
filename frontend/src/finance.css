@@ -1,0 +1,29 @@
+.fin-page{display:grid;gap:16px;min-width:0}
+.fin-page .panel{min-width:0}
+.fin-notice{border:1px solid #cbd5e1;background:#f8fafc;border-radius:11px;padding:13px 16px;color:#334155;line-height:1.55}
+.fin-tabs{display:flex;flex-wrap:wrap;gap:5px;overflow-x:auto}
+.fin-form{display:grid;grid-template-columns:repeat(3,minmax(170px,1fr));align-items:end;gap:12px;margin:14px 0 18px}
+.fin-form label{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fin-form label input,.fin-form label select{width:100%;min-width:0}
+.fin-form .fin-wide{grid-column:span 2}
+.fin-form>button{align-self:end;min-height:42px}
+.fin-journal{display:grid;gap:12px;margin:12px 0 22px}
+.fin-journal .fin-form{margin:0}
+.fin-journal .tablewrap input,.fin-journal .tablewrap select{width:100%;min-width:110px}
+.fin-journal .tablewrap select{min-width:185px}
+.fin-totals{display:flex;justify-content:flex-end;align-items:center;gap:14px;flex-wrap:wrap}
+.fin-totals button{margin-right:auto}
+.fin-balanced{color:#166534;font-weight:700}
+.fin-unbalanced{color:#92400e;font-weight:700}
+.fin-check{display:flex;align-items:flex-start;gap:8px;font-size:14px}
+.fin-check input{width:auto;min-width:auto;margin-top:3px}
+.fin-journal>button{justify-self:end;min-height:40px}
+.fin-wallet-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.fin-wallet{padding:16px;display:flex;flex-direction:column;gap:8px}
+.fin-wallet strong{font-size:1.35rem;color:#0f766e}
+.fin-wallet small{color:#64748b}
+.fin-message{padding:12px 14px;border-radius:9px;border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;font-weight:600}
+.fin-message.error{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+.fin-detail{padding:14px;background:#f8fafc;border-radius:10px;margin:15px 0}
+.fin-detail .panelhead{display:flex;justify-content:space-between}
+@media(max-width:760px){.fin-form{grid-template-columns:1fr}.fin-form .fin-wide{grid-column:auto}.fin-totals{justify-content:flex-start}.fin-journal>button{justify-self:stretch}.fin-page .tablewrap{max-width:100%;overflow-x:auto}}
