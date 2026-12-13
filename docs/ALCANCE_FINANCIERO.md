@@ -9,7 +9,7 @@
 - El usuario solicita corregir el flujo existente y ordenar las vistas antes de ampliar contabilidad, bancos, cajas, letras, planillas, facturas, boletas y notas de crédito/débito.
 - Se requiere trabajar por **LAN aun sin internet**, con acceso remoto cuando exista conexión. Cualquier sincronización adicional entre servidores se diseñará por separado. La infraestructura y la estrategia de recuperación siguen pendientes de validar.
 - Actualmente los comprobantes se emiten desde el **portal SUNAT**. La primera convivencia debe registrar los documentos ya emitidos y sus evidencias, evitando volver a emitirlos.
-- El usuario identifica a la empresa como **«químicos Qromotex»**. Falta confirmar el RUC de once dígitos y la razón social exacta. Esa referencia no debe convertirse automáticamente en datos fiscales definitivos.
+- El usuario proporcionó el **RUC 20615392392** para **Químicos Qromotex** (13 de diciembre de 2026). Directorios públicos basados en datos de SUNAT lo asocian a «QUIMICOS QROMOTEX SOCIEDAD ANONIMA CERRADA»; la ficha oficial y el nombre legal definitivo se verificarán con el contador antes de configurar el emisor fiscal. Este dato registrado es preliminar y **no habilita emisión de comprobantes**.
 - Régimen tributario, régimen laboral, obligaciones de libros y configuración de detracciones/retenciones permanecen pendientes de revisión con el responsable contable.
 
 La versión académica puede conservarse como referencia. Datos reales, credenciales, archivos y configuración empresarial deben tener un entorno independiente. Las pruebas sobre inventarios, pagos y comprobantes deben usar datos aislados hasta aprobar la puesta en marcha.
@@ -180,7 +180,7 @@ Estas pruebas se consideran pendientes hasta disponer de resultados y evidencias
 
 | Información | Motivo |
 |---|---|
-| RUC y razón social exactos | Identificar la entidad que emitirá y llevará los registros |
+| RUC `20615392392` recibido; confirmar razón social exacta y ficha oficial con contador | Identificar la entidad que emitirá y llevará los registros; no habilitar emisión todavía |
 | Régimen tributario, contador y obligaciones actuales | Definir libros, parámetros, cierres e integraciones |
 | Series y documentos emitidos desde SUNAT | Importar referencias y planificar continuidad sin duplicados |
 | Tratamiento de las operaciones de teñido | Determinar con sustento detracciones/retenciones y demás condiciones |
@@ -190,6 +190,14 @@ Estas pruebas se consideran pendientes hasta disponer de resultados y evidencias
 | Fecha de inicio y saldos/documentos pendientes | Preparar migración y conciliación de apertura |
 
 Las claves SOL, certificados y credenciales de servicios se configurarán mediante un mecanismo seguro cuando corresponda; no deben añadirse al repositorio ni a documentos de planificación.
+
+## 12.1. Pendientes fiscales acordados para el lunes 14 de diciembre de 2026
+
+El responsable contable estará disponible a partir del lunes 14 de diciembre de 2026. Hasta que confirme los parámetros y documentos de la empresa, quedan **pendientes y sin habilitar para emisión real** la factura electrónica, boleta de venta, nota de crédito, nota de débito y las guías de remisión electrónica ante SUNAT.
+
+Por confirmar con el contador: ficha RUC y razón social legal, domicilio y establecimientos que correspondan, régimen tributario y obligaciones, series/correlativos y emisor actual, tipo de guía y sujetos obligados, operaciones afectas a detracción o retención, medio de emisión futuro, certificados y permisos, saldos/documentos vigentes y procedimiento autorizado de contingencia.
+
+**Continuar sin esperar esos datos:** seguridad y permisos, formularios, navegación, red local, prueba de corte de internet, recepción–Kardex, programación, calidad, restauración de respaldos y arquitectura contable. No introducir credenciales SOL ni certificados en GitHub. Para su validación posterior, utilizar [Consulta RUC oficial de SUNAT](https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/jcrS00Alias).
 
 ## 13. Fuentes primarias revisadas
 
