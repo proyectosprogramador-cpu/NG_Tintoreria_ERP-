@@ -30,6 +30,7 @@ La aprobación académica es un hito del proyecto. La aceptación empresarial re
 | Preparación productiva | Piloto y salud técnica contaban distinto los puntos validados | Evaluación común, evidencia y responsable requeridos, sin redondear un avance incompleto al 100 % |
 | Información técnica | El frontend comparaba el esquema con una versión fija antigua | Muestra el resultado de la comprobación real de migraciones |
 | Recuperación | Los scripts anteriores estaban asociados a contenedores fijos | Respaldo por instancia explícita y procedimiento de restauración aislada |
+| Herramientas del frontend | La instalación npm detectó dos dependencias con alertas altas | Parches compatibles Vite 8.2.4 y source-map-js 1.2.2; auditoría npm final sin alertas conocidas |
 
 Los cambios de los PR #2, #3 y #5 se adaptaron a esta base. No se fusionaron esos PR ni se actualizó el servicio académico como parte de esta preparación.
 
@@ -41,13 +42,21 @@ Las herramientas de soporte y aceptación quedan disponibles para quien las nece
 
 ## Verificación de esta entrega
 
-- Compilación TypeScript/Vite: aprobada localmente. Existe un aviso de tamaño del paquete JavaScript; no es un fallo de compilación.
-- Pruebas Node de navegación y protección del borrador: 9 aprobadas localmente.
-- Pruebas Java unitarias de la primera ejecución: 77 aprobadas; 22 de PostgreSQL se omitieron por no disponer de base en ese entorno. Se añadió después la prueba integrada de compras.
-- Docker Compose: configuración validada con el CLI, sin iniciar contenedores reales; secretos obligatorios y aislamiento comprobados.
-- Respaldo: análisis de PowerShell y 5 pruebas con Docker simulado aprobadas. No equivalen a restaurar una base real.
-- La automatización de GitHub ejecuta Java con PostgreSQL 16 temporal, frontend, pruebas visuales con API ficticia y pruebas del script de respaldo. El resultado de la ejecución sobre el commit exacto debe revisarse antes de integrar la rama.
-- La suite visual local no pudo arrancar porque no había un navegador instalado; se prepara para ejecutarse en CI. Las capturas, cuando se generen, usan datos identificados como ficticios.
+Versión funcional verificada: `5bf35bd4ce780951f85aba3d24b28878a98ebbcb`. [Resultados de GitHub Actions](https://github.com/proyectosprogramador-cpu/NG_Tintoreria_ERP-/actions/runs/49147346230). Las incorporaciones posteriores de documentación y capturas no modifican esa versión funcional.
+
+| Comprobación | Resultado | Alcance |
+| --- | --- | --- |
+| Backend Java 21 | 108 pruebas aprobadas, 0 fallidas, 0 errores, 0 omitidas | Incluye integración contra PostgreSQL 16 temporal y migraciones reales |
+| Frontend TypeScript/Vite | Compilación aprobada | Existe un aviso de tamaño del paquete JavaScript; no es un fallo de compilación |
+| Navegación y protección del borrador | 9 pruebas Node aprobadas | Permisos, ruta inicial, búsqueda y selección de la fila original ante respuesta tardía |
+| Interfaz en navegador | 9 pruebas aprobadas | Escritorio, móvil, compra, permisos y finalización de calidad con API ficticia |
+| Docker Compose | Configuración aprobada con el CLI | Secretos obligatorios y aislamiento; no se iniciaron contenedores empresariales reales |
+| Respaldo por instancia | 5 pruebas de control aprobadas y sintaxis PowerShell válida | Docker simulado; no equivale a una restauración real |
+| Dependencias npm del frontend | 0 vulnerabilidades reportadas en la revisión | Resultado del registro al 13 de diciembre de 2026; no es una auditoría completa del ERP |
+
+La integración de compras comprobó una OC de 25 kg, el cambio del IGV de 18 a 0 y de vuelta a 18, la persistencia de la fecha esperada, recepciones de 10 + 15 kg, lotes/Kardex y rechazo de una recepción superior al saldo sin dejar movimientos parciales.
+
+Las [capturas y el detalle de las pruebas de interfaz](evidencias/README.md) utilizan datos identificados como ficticios. Se comprobó visualmente la distribución de escritorio, el menú móvil abierto y los formularios capturados. La suite de navegador usa respuestas simuladas; el backend y su base se verifican por separado.
 
 Las pruebas automáticas verifican reglas concretas. No sustituyen la revisión visual del usuario ni el piloto en planta.
 

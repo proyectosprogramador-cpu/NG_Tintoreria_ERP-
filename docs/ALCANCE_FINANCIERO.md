@@ -7,7 +7,7 @@
 
 - La sustentación académica fue aprobada. El siguiente objetivo es utilizar el ERP en la operación real de la tintorería.
 - El usuario solicita corregir el flujo existente y ordenar las vistas antes de ampliar contabilidad, bancos, cajas, letras, planillas, facturas, boletas y notas de crédito/débito.
-- Se requiere trabajar por **LAN aun sin internet**, con acceso remoto o sincronización cuando regrese la conexión. La topología definitiva, infraestructura y estrategia de recuperación siguen pendientes de validar.
+- Se requiere trabajar por **LAN aun sin internet**, con acceso remoto cuando exista conexión. Cualquier sincronización adicional entre servidores se diseñará por separado. La infraestructura y la estrategia de recuperación siguen pendientes de validar.
 - Actualmente los comprobantes se emiten desde el **portal SUNAT**. La primera convivencia debe registrar los documentos ya emitidos y sus evidencias, evitando volver a emitirlos.
 - El usuario identifica a la empresa como **«químicos Qromotex»**. Falta confirmar el RUC de once dígitos y la razón social exacta. Esa referencia no debe convertirse automáticamente en datos fiscales definitivos.
 - Régimen tributario, régimen laboral, obligaciones de libros y configuración de detracciones/retenciones permanecen pendientes de revisión con el responsable contable.
@@ -67,7 +67,7 @@ Antes de activar una segunda sede o escritura desde la nube, probar caída de in
 
 ### 5.1. Convivencia con el portal SUNAT
 
-La primera entrega debe permitir registrar los comprobantes emitidos en el portal, vinculándolos al pedido y a la cuenta por cobrar. Se deben conservar RUC emisor, tipo, serie, correlativo, fecha, moneda, importes, estado y documentos disponibles.
+La primera entrega financiera debe permitir registrar los comprobantes emitidos en el portal, vinculándolos al pedido y a la cuenta por cobrar. Se deben conservar RUC emisor, tipo, serie, correlativo, fecha, moneda, importes, estado y documentos disponibles.
 
 El origen debe quedar identificado como externo. Registrar o importar esos datos no debe consumir otro correlativo ni enviar una nueva emisión. También hace falta conciliar los documentos registrados con lo efectivamente emitido fuera del ERP.
 
