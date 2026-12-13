@@ -106,7 +106,7 @@ function App(){
     <div className="nav-search-field"><input ref={menuSearch} id="module-search" type="search" value={navQuery} onChange={event=>setNavQuery(event.target.value)} placeholder="Pedidos, compras, máquinas…" autoComplete="off"/>{navQuery&&<button type="button" aria-label="Limpiar búsqueda" onClick={()=>{setNavQuery('');menuSearch.current?.focus()}}>×</button>}</div>
    </div>
    <nav className="navscroll" aria-label="Áreas de trabajo">
-    {navQuery.trim()&&<p className="nav-search-summary" role="status">{filteredGroups.reduce((total,group)=>total+group.items.length,0)+roadmapFound} secciones encontradas (incluye próximas funciones bloqueadas)</p>}
+    {navQuery.trim()&&<p className="nav-search-summary" role="status">{filteredGroups.reduce((total,group)=>total+group.items.length,0)+roadmapFound} secciones encontradas{roadmapGroupsVisible.length>0?' (incluye próximas funciones bloqueadas)':''}</p>}
     {filteredGroups.map(group=>{
      const expanded=Boolean(navQuery.trim())||expandedGroups.has(group.id);
      return <div className="navgroup" key={group.id}>
