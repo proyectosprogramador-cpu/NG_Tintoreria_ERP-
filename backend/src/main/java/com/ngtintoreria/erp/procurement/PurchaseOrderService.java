@@ -90,7 +90,7 @@ public class PurchaseOrderService {
         String currency=company==null?"PEN":normalCurrency(String.valueOf(company.get("base_currency")));
         BigDecimal igv=company==null?new BigDecimal("18"):bd(company.get("igv_rate"));
         String delivery=company==null?null:clean((String)company.get("fiscal_address"));
-        UUID orderId=createHeader(requestId,null,currency,null,delivery,"Originada desde "+req.get("request_number"),BigDecimal.ZERO,igv,actor);
+        UUID orderId=createHeader(requestId,null,null,currency,null,delivery,"Originada desde "+req.get("request_number"),BigDecimal.ZERO,PurchaseAmounts.rate(igv),actor);
         List<Map<String,Object>> lines=jdbc.queryForList("""
             select pri.id request_item_id,pri.inventory_item_id,pri.material_code,pri.material_name,pri.requested_quantity,pri.unit
               from purchase_request_items pri where pri.purchase_request_id=? order by pri.line_no
@@ -114,9 +114,9 @@ public class PurchaseOrderService {
         validateSupplier(input.supplierId());
         Map<String,Object> company=one("select base_currency,igv_rate,fiscal_address from company_profile order by updated_at desc limit 1");
         String currency=normalCurrency(input.currency()==null?(company==null?"PEN":String.valueOf(company.get("base_currency"))):input.currency());
-        BigDecimal igv=input.igvRate()==null?(company==null?new BigDecimal("18"):bd(company.get("igv_rate"))):nonNegative(input.igvRate(),"IGV inválido");
+        BigDecimal igv=PurchaseAmounts.rate(input.igvRate()==null?(company==null?new BigDecimal("18"):bd(company.get("igv_rate"))):input.igvRate());
         String delivery=clean(input.deliveryAddress()); if(delivery==null&&company!=null)delivery=clean((String)company.get("fiscal_address"));
-        UUID id=createHeader(null,input.supplierId(),currency,clean(input.paymentTerms()),delivery,clean(input.notes()),nonNegative(input.discount(),"Descuento inválido"),igv,actor);
+        UUID id=createHeader(null,input.supplierId(),input.expectedDate(),currency,clean(input.paymentTerms()),delivery,clean(input.notes()),nonNegative(input.discount(),"Descuento inválido"),igv,actor);
         int lineNo=1;
         for(OrderLineInput line:input.lines()) insertManualLine(id,line,lineNo++);
         recalc(id);
@@ -126,12 +126,13 @@ public class PurchaseOrderService {
 
     @Transactional
     public Map<String,Object> updateDraft(UUID id,DraftUpdate input,String actor){
+        if(input==null)throw new IllegalArgumentException("Ingrese los datos de la orden de compra");
         Map<String,Object> current=one("select id,status,purchase_request_id from purchase_orders where id=? for update",id);
         if(current==null)throw new IllegalArgumentException("La orden de compra no existe");
         if(!"DRAFT".equals(current.get("status")))throw new IllegalArgumentException("Solo una orden en borrador puede editarse");
         validateSupplier(input.supplierId());
         BigDecimal discount=nonNegative(input.discount(),"El descuento no puede ser negativo");
-        BigDecimal igv=nonNegative(input.igvRate(),"El IGV no puede ser negativo");
+        BigDecimal igv=PurchaseAmounts.rate(input.igvRate());
         jdbc.update("""
             update purchase_orders set supplier_id=?,expected_date=?,currency=?,payment_terms=?,delivery_address=?,notes=?,discount=?,igv_rate=?,updated_at=now(),version_no=version_no+1 where id=?
             """,input.supplierId(),input.expectedDate(),normalCurrency(input.currency()),clean(input.paymentTerms()),clean(input.deliveryAddress()),clean(input.notes()),discount,igv,id);
@@ -242,13 +243,13 @@ public class PurchaseOrderService {
         return detail(id);
     }
 
-    private UUID createHeader(UUID requestId,UUID supplierId,String currency,String paymentTerms,String delivery,String notes,BigDecimal discount,BigDecimal igv,String actor){
+    private UUID createHeader(UUID requestId,UUID supplierId,LocalDate expectedDate,String currency,String paymentTerms,String delivery,String notes,BigDecimal discount,BigDecimal igv,String actor){
         Long seq=jdbc.queryForObject("select nextval('purchase_order_number_seq')",Long.class);
         String orderNumber=String.format("OC-%06d",seq==null?1:seq);
         return jdbc.queryForObject("""
-            insert into purchase_orders(order_number,purchase_request_id,supplier_id,currency,payment_terms,delivery_address,notes,discount,igv_rate,created_by)
-            values (?,?,?,?,?,?,?,?,?,?) returning id
-            """,UUID.class,orderNumber,requestId,supplierId,currency,paymentTerms,delivery,notes,discount,igv,actor);
+            insert into purchase_orders(order_number,purchase_request_id,supplier_id,expected_date,currency,payment_terms,delivery_address,notes,discount,igv_rate,created_by)
+            values (?,?,?,?,?,?,?,?,?,?,?) returning id
+            """,UUID.class,orderNumber,requestId,supplierId,expectedDate,currency,paymentTerms,delivery,notes,discount,igv,actor);
     }
 
     private void insertManualLine(UUID orderId,OrderLineInput line,int lineNo){
@@ -269,18 +270,12 @@ public class PurchaseOrderService {
         List<Map<String,Object>> lines=jdbc.queryForList("select id,quantity,unit_price,line_discount from purchase_order_items where purchase_order_id=?",orderId);
         BigDecimal subtotal=BigDecimal.ZERO;
         for(Map<String,Object> line:lines){
-            BigDecimal gross=bd(line.get("quantity")).multiply(bd(line.get("unit_price"))).setScale(4,RoundingMode.HALF_UP);
-            BigDecimal disc=bd(line.get("line_discount")).min(gross);
-            BigDecimal total=gross.subtract(disc).max(BigDecimal.ZERO).setScale(4,RoundingMode.HALF_UP);
+            BigDecimal total=PurchaseAmounts.lineTotal(bd(line.get("quantity")),bd(line.get("unit_price")),bd(line.get("line_discount")));
             jdbc.update("update purchase_order_items set line_total=? where id=?",total,line.get("id")); subtotal=subtotal.add(total);
         }
         Map<String,Object> h=one("select discount,igv_rate from purchase_orders where id=?",orderId);
-        BigDecimal global=bd(h.get("discount")).min(subtotal);
-        BigDecimal taxable=subtotal.subtract(global).max(BigDecimal.ZERO);
-        BigDecimal rate=bd(h.get("igv_rate"));
-        BigDecimal igv=taxable.multiply(rate).divide(new BigDecimal("100"),4,RoundingMode.HALF_UP);
-        BigDecimal total=taxable.add(igv).setScale(4,RoundingMode.HALF_UP);
-        jdbc.update("update purchase_orders set subtotal=?,discount=?,igv_amount=?,total=?,updated_at=now() where id=?",subtotal.setScale(4,RoundingMode.HALF_UP),global,igv,total,orderId);
+        PurchaseAmounts.Totals totals=PurchaseAmounts.totals(subtotal,bd(h.get("discount")),bd(h.get("igv_rate")));
+        jdbc.update("update purchase_orders set subtotal=?,discount=?,igv_amount=?,total=?,updated_at=now() where id=?",totals.subtotal(),totals.discount(),totals.igv(),totals.total(),orderId);
     }
 
     private void validateSupplier(UUID id){

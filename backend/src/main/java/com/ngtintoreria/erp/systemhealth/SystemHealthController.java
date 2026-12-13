@@ -3,6 +3,7 @@ package com.ngtintoreria.erp.systemhealth;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ngtintoreria.erp.audit.AuditService;
+import com.ngtintoreria.erp.pilot.PilotReadinessService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,6 +37,7 @@ public class SystemHealthController {
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
     private final AuditService audit;
+    private final PilotReadinessService pilotReadiness;
     private final Path storageRoot;
     private final Environment springEnvironment;
     private final boolean defaultJwtSecret;
@@ -44,6 +46,7 @@ public class SystemHealthController {
     public SystemHealthController(JdbcTemplate jdbc,
                                   ObjectMapper objectMapper,
                                   AuditService audit,
+                                  PilotReadinessService pilotReadiness,
                                   Environment springEnvironment,
                                   @Value("${app.storage.root:/app/data/files}") String storageRoot,
                                   @Value("${app.jwt.secret}") String jwtSecret,
@@ -51,6 +54,7 @@ public class SystemHealthController {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
         this.audit = audit;
+        this.pilotReadiness = pilotReadiness;
         this.springEnvironment = springEnvironment;
         this.storageRoot = Path.of(storageRoot).toAbsolutePath().normalize();
         this.defaultJwtSecret = "NGTintoreriaERP-Local-Secret-Change-2026-Strong-Key".equals(jwtSecret);
@@ -182,24 +186,26 @@ public class SystemHealthController {
         out.put("storage",storage);
         boolean writable = Boolean.TRUE.equals(storage.get("writable"));
         long usable = ((Number)storage.getOrDefault("usableBytes",0L)).longValue();
-        addCheck(checks,"STORAGE_WRITABLE","Almacenamiento documental",writable?"PASS":"BLOCK",writable?"Volumen accesible y escribible":"No se puede escribir en el volumen documental");
+        addCheck(checks,"STORAGE_WRITABLE","Acceso al almacenamiento documental",writable?"PASS":"BLOCK",writable?
+                "Directorio accesible y escribible. Esta comprobación no verifica que los archivos sobrevivan a un reinicio o despliegue; compruebe el montaje persistente y su recuperación":
+                "No se puede acceder o escribir en el directorio documental");
         if(usable < 1024L*1024L*1024L) addCheck(checks,"STORAGE_FREE","Espacio disponible","BLOCK","Menos de 1 GB disponible");
         else if(usable < 5L*1024L*1024L*1024L) addCheck(checks,"STORAGE_FREE","Espacio disponible","WARN","Menos de 5 GB disponible");
-        else addCheck(checks,"STORAGE_FREE","Espacio disponible","PASS","Capacidad libre suficiente para operación");
+        else addCheck(checks,"STORAGE_FREE","Espacio disponible","PASS","Al menos 5 GB disponibles; revise el crecimiento previsto de documentos");
 
         Map<String,Object> backup = lastBackup();
         out.put("lastBackup",backup.isEmpty()?null:backup);
         if(backup.isEmpty()) {
-            addCheck(checks,"BACKUP","Backup integral verificado","BLOCK","No existe un backup registrado");
+            addCheck(checks,"BACKUP","Respaldo registrado","BLOCK","No existe un respaldo registrado");
         } else {
             String status = String.valueOf(backup.getOrDefault("status",""));
             Number ageN=(Number)backup.getOrDefault("age_hours",999999d);
             double age=ageN.doubleValue();
             if(!"VERIFIED".equalsIgnoreCase(status) && !"RESTORED".equalsIgnoreCase(status))
-                addCheck(checks,"BACKUP","Backup integral verificado","BLOCK","Último backup no está verificado");
-            else if(age>72) addCheck(checks,"BACKUP","Backup integral reciente","BLOCK","Último backup tiene más de 72 horas");
-            else if(age>24) addCheck(checks,"BACKUP","Backup integral reciente","WARN","Último backup tiene más de 24 horas");
-            else addCheck(checks,"BACKUP","Backup integral reciente","PASS","Backup verificado dentro de las últimas 24 horas");
+                addCheck(checks,"BACKUP","Verificación registrada del respaldo","BLOCK","El último respaldo no tiene verificación registrada");
+            else if(age>72) addCheck(checks,"BACKUP","Antigüedad del respaldo","BLOCK","El último respaldo tiene más de 72 horas");
+            else if(age>24) addCheck(checks,"BACKUP","Antigüedad del respaldo","WARN","El último respaldo tiene más de 24 horas");
+            else addCheck(checks,"BACKUP","Verificación registrada del respaldo","PASS","Respaldo de las últimas 24 horas marcado como verificado. Este estado no demuestra por sí solo una recuperación de la base y sus archivos");
         }
 
         Map<String,Object> restore = restoreInfo();
@@ -207,7 +213,7 @@ public class SystemHealthController {
         Number restoreAge=(Number)restore.get("age_days");
         if(restoreAge==null) addCheck(checks,"RESTORE_TEST","Prueba de restauración","WARN","Aún no existe una restauración registrada");
         else if(restoreAge.doubleValue()>90) addCheck(checks,"RESTORE_TEST","Prueba de restauración","WARN","La última restauración tiene más de 90 días");
-        else addCheck(checks,"RESTORE_TEST","Prueba de restauración","PASS","Existe una restauración registrada recientemente");
+        else addCheck(checks,"RESTORE_TEST","Prueba de restauración","PASS","Existe una restauración registrada recientemente; revise su alcance y evidencia en el piloto. El preflight no ejecuta ni comprueba la restauración");
 
         long failed24 = scalar("select count(*) from audit_events where success=false and created_at>=now()-interval '24 hours'");
         out.put("failedEvents24h",failed24);
@@ -231,7 +237,7 @@ demoData+" registros demo activos siguen presentes; revise antes del go-live");
         out.put("company",company);
         boolean companyReady = Boolean.TRUE.equals(company.get("complete"));
         boolean logo = Boolean.TRUE.equals(company.get("logoConfigured"));
-        addCheck(checks,"COMPANY","Datos de empresa",companyReady?"PASS":"BLOCK",companyReady?"Razón social/comercial y RUC configurados":"Complete datos principales de Empresa");
+        addCheck(checks,"COMPANY","Datos de empresa",companyReady?"PASS":"BLOCK",companyReady?"Nombre comercial y RUC registrados; valide los datos legales en el piloto":"Complete datos principales de Empresa");
         addCheck(checks,"LOGO","Logo corporativo",logo?"PASS":"WARN",logo?"Logo configurado":"No hay logo corporativo cargado");
 
         Map<String,Object> pilot = pilotInfo();
@@ -240,7 +246,10 @@ demoData+" registros demo activos siguen presentes; revise antes del go-live");
         addCheck(checks,"PILOT","Piloto productivo",pilotReady?"PASS":"BLOCK",String.valueOf(pilot.getOrDefault("detail","Sin información")));
 
         long highIncidents = ((Number)pilot.getOrDefault("blockingIncidents",0L)).longValue();
-        addCheck(checks,"PILOT_INCIDENTS","Incidencias críticas/altas",highIncidents==0?"PASS":"BLOCK",highIncidents==0?"Sin incidencias bloqueantes":highIncidents+" incidencias críticas/altas pendientes");
+        boolean pilotEvaluated = Boolean.TRUE.equals(pilot.get("evaluated"));
+        addCheck(checks,"PILOT_INCIDENTS","Incidencias críticas/altas",pilotEvaluated&&highIncidents==0?"PASS":"BLOCK",
+                !pilotEvaluated?"No se pudieron comprobar las incidencias del ciclo activo":
+                        highIncidents==0?"Sin incidencias bloqueantes":highIncidents+" incidencias críticas/altas pendientes");
 
         int blockers = (int)checks.stream().filter(c->"BLOCK".equals(c.get("status"))).count();
         int warnings = (int)checks.stream().filter(c->"WARN".equals(c.get("status"))).count();
@@ -312,13 +321,13 @@ demoData+" registros demo activos siguen presentes; revise antes del go-live");
 
     private Map<String,Object> storageInfo() {
         Map<String,Object> out = new LinkedHashMap<>();
-        out.put("root","/app/data/files");
+        out.put("root",storageRoot.toString());
+        out.put("persistenceVerification","NOT_CHECKED");
         try {
-            Files.createDirectories(storageRoot);
             FileStore store = Files.getFileStore(storageRoot);
             out.put("totalBytes",store.getTotalSpace());
             out.put("usableBytes",store.getUsableSpace());
-            out.put("writable",Files.isWritable(storageRoot));
+            out.put("writable",Files.isDirectory(storageRoot) && Files.isWritable(storageRoot));
             long count=0,size=0;
             try(var stream=Files.walk(storageRoot)) {
                 Iterator<Path> it=stream.filter(Files::isRegularFile).iterator();
@@ -375,29 +384,10 @@ demoData+" registros demo activos siguen presentes; revise antes del go-live");
     }
 
     private Map<String,Object> pilotInfo() {
-        Map<String,Object> out=new LinkedHashMap<>();
         try {
-            List<Map<String,Object>> cycles=jdbc.queryForList("select id,code,status from pilot_cycles order by created_at desc limit 1");
-            if(cycles.isEmpty()) { out.put("ready",false);out.put("detail","No existe ciclo de piloto");out.put("blockingIncidents",0L);return out; }
-            Map<String,Object> c=cycles.get(0);
-            UUID id=(UUID)c.get("id");
-            Map<String,Object> counts=jdbc.queryForMap("""
-                    select count(*) filter(where mandatory) as mandatory_total,
-                           count(*) filter(where mandatory and status='PASSED') as mandatory_passed,
-                           count(*) filter(where mandatory and status='BLOCKED') as mandatory_blocked
-                    from pilot_checklist_items where cycle_id=?
-                    """,id);
-            Long incObj=jdbc.queryForObject("select count(*) from pilot_incidents where cycle_id=? and severity in ('CRITICAL','HIGH') and status not in ('VERIFIED','CLOSED')",Long.class,id);
-            long inc=incObj==null?0:incObj;
-            long total=((Number)counts.get("mandatory_total")).longValue();
-            long passed=((Number)counts.get("mandatory_passed")).longValue();
-            long blocked=((Number)counts.get("mandatory_blocked")).longValue();
-            boolean ready=total>0 && total==passed && blocked==0 && inc==0;
-            out.putAll(c);out.put("mandatoryTotal",total);out.put("mandatoryPassed",passed);out.put("mandatoryBlocked",blocked);out.put("blockingIncidents",inc);out.put("ready",ready);
-            out.put("detail",passed+"/"+total+" puntos obligatorios validados · estado "+c.get("status"));
-            return out;
+            return pilotReadiness.evaluateActiveCycle().healthInfo();
         } catch(Exception ex) {
-            out.put("ready",false);out.put("detail","No se pudo evaluar el piloto");out.put("blockingIncidents",0L);return out;
+            return Map.of("ready",false,"evaluated",false,"detail","No se pudo evaluar el ciclo activo del piloto","blockingIncidents",0L);
         }
     }
 
