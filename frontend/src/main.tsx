@@ -23,6 +23,8 @@ import {DocumentCenter} from './documents';
 import {SystemHealthCenter} from './system-health';
 import {CopilotWidget} from './copilot';
 import {CommunicationsCenter} from './communications';
+import {ModuleCatalog} from './module-catalog';
+import {roadmapGroups,roadmapStatus,filterRoadmap} from './module-roadmap';
 import {invalidateCompanyBrand,removeCompanyLogo,uploadCompanyLogo,useCompanyBrand} from './branding';
 import {codeText,digitsOnly,emailText,personText,preventInvalidNumberKey,validDigits,validEmail,validPerson} from './input-validation';
 
@@ -52,6 +54,8 @@ function App(){
  const can=(p:string)=>auths.has(p)||auths.has('ROLE_ADMIN');
  const navGroups=useMemo(()=>visibleNavigation(auths),[auths]);
  const filteredGroups=useMemo(()=>searchNavigation(navGroups,navQuery),[navGroups,navQuery]);
+ const roadmapGroupsVisible=useMemo(()=>auths.has('ROLE_ADMIN')?filterRoadmap(roadmapGroups,navQuery):[],[auths,navQuery]);
+ const roadmapFound=roadmapGroupsVisible.reduce((sum,group)=>sum+group.modules.length,0);
  const items=navGroups.flatMap(group=>group.items);
  const route=resolveRoute(navGroups,requestedRoute);
  const activeItem=items.find(item=>item.route===route);
@@ -102,7 +106,7 @@ function App(){
     <div className="nav-search-field"><input ref={menuSearch} id="module-search" type="search" value={navQuery} onChange={event=>setNavQuery(event.target.value)} placeholder="Pedidos, compras, máquinas…" autoComplete="off"/>{navQuery&&<button type="button" aria-label="Limpiar búsqueda" onClick={()=>{setNavQuery('');menuSearch.current?.focus()}}>×</button>}</div>
    </div>
    <nav className="navscroll" aria-label="Áreas de trabajo">
-    {navQuery.trim()&&<p className="nav-search-summary" role="status">{filteredGroups.reduce((total,group)=>total+group.items.length,0)} secciones encontradas</p>}
+    {navQuery.trim()&&<p className="nav-search-summary" role="status">{filteredGroups.reduce((total,group)=>total+group.items.length,0)+roadmapFound} secciones encontradas{roadmapGroupsVisible.length>0?' (incluye próximas funciones bloqueadas)':''}</p>}
     {filteredGroups.map(group=>{
      const expanded=Boolean(navQuery.trim())||expandedGroups.has(group.id);
      return <div className="navgroup" key={group.id}>
@@ -112,7 +116,27 @@ function App(){
       {expanded&&<div id={'nav-'+group.id}>{group.items.map(item=><button type="button" key={item.route} className={route===item.route?'nav active':'nav'} aria-current={route===item.route?'page':undefined} onClick={()=>navigate(item.route)}><span className="nav-indicator" aria-hidden="true"/>{item.label}</button>)}</div>}
      </div>
     })}
-    {navQuery.trim()&&filteredGroups.length===0&&<div className="nav-empty">Pruebe con «compras», «calidad» o «clientes». Solo se muestran las secciones habilitadas para su usuario.</div>}
+    {roadmapGroupsVisible.length>0&&<div className="roadmap-menu-section" aria-label="Funciones próximas y en revisión">
+     <div className="roadmap-menu-caption">Funciones próximas · no disponibles</div>
+     {roadmapGroupsVisible.map(group=>{
+       const expanded=Boolean(navQuery.trim())||expandedGroups.has(group.id);
+       return <div className="navgroup" key={group.id}>
+         <button type="button" className="navgroup-toggle" aria-expanded={expanded} aria-controls={'nav-'+group.id}
+           disabled={Boolean(navQuery.trim())} onClick={()=>toggleGroup(group.id)}>
+           <span>{group.title}</span><span className="navgroup-chevron" aria-hidden="true">{expanded?'▾':'▸'}</span>
+         </button>
+         {expanded&&<div id={'nav-'+group.id}>
+           {group.modules.map(module=><button type="button" key={module.id} className="roadmap-menu-disabled"
+             disabled aria-label={module.title+' — '+roadmapStatus[module.status].label}
+             title={roadmapStatus[module.status].explanation}>
+             <span className="roadmap-menu-title">{module.title}</span>
+             <span className="roadmap-menu-state">{roadmapStatus[module.status].short} · No disponible</span>
+           </button>)}
+         </div>}
+       </div>;
+     })}
+   </div>}
+   {navQuery.trim()&&filteredGroups.length===0&&roadmapFound===0&&<div className="nav-empty">Pruebe con «compras», «calidad» o «clientes». Solo se muestran las secciones habilitadas para su usuario.</div>}
    </nav>
    <div className="sidefoot"><div className="userline"><span className="useravatar">{String(me.displayName||'U').slice(0,1).toUpperCase()}</span><div><small>{me.displayName}</small><span>{(me.roles||[]).map((role:string)=>roleNames[role]||role).join(', ')}</span></div></div><button type="button" onClick={logout}>Cerrar sesión</button></div>
   </aside>
@@ -124,6 +148,7 @@ function App(){
     {activeItem&&<details className="module-help" key={route}><summary>Cómo usar esta sección</summary><p>{activeItem.help}</p></details>}
     {!route&&<div className="panel"><h2>Sin secciones asignadas</h2><p>Solicite al administrador que revise los permisos de su cuenta para acceder a las tareas de su área.</p></div>}
     {route==='dashboard'&&<ManagementDashboard canCosting={can('COSTING_READ')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
+    {route==='module-catalog'&&can('ROLE_ADMIN')&&<ModuleCatalog authorities={auths} onNavigate={navigate}/>}
     {route==='quotes'&&<Quotations canWrite={can('QUOTES_WRITE')} canApprove={can('QUOTES_APPROVE')} canCreateOrder={can('ORDERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
     {route==='orders'&&<SalesOrders canWrite={can('ORDERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError} onTraceOrder={can('ORDERS_READ')?(id:string)=>navigate('order-traceability',id):undefined}/>}
     {route==='order-traceability'&&can('ORDERS_READ')&&<OrderTraceability initialOrderId={traceOrderId}/>}

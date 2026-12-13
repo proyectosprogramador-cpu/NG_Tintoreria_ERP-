@@ -12,11 +12,12 @@ export type NavigationGroup = {
   items: NavigationItem[];
 };
 
-// Only working modules belong here. New financial modules will be added when
-// their services, permissions and acceptance checks are available.
+// Only operable routes belong here. The admin-only catalog shows future modules
+// separately, without granting route access or backend permissions.
 const navigation: NavigationGroup[] = [
   {id: 'overview', label: 'Inicio', items: [
     {route: 'dashboard', label: 'Resumen del negocio', permission: 'DASHBOARD_READ', help: 'Revise los indicadores y pendientes. El período elegido se aplica al análisis; los pedidos abiertos y las alertas muestran la situación actual.', keywords: 'inicio tablero dashboard indicadores'},
+    {route: 'module-catalog', label: 'Mapa completo del ERP', permission: 'ROLE_ADMIN', help: 'Revise las funciones operativas y el avance de los módulos futuros. Las funciones en pruebas o pendientes se muestran bloqueadas y no registran operaciones.', keywords: 'modulos catalogo avance finanzas contabilidad sunat planillas facturas bancos letras'},
   ]},
   {id: 'commercial', label: 'Ventas y clientes', items: [
     {route: 'quotes', label: 'Cotizaciones y proformas', permission: 'QUOTES_READ', help: 'Registre la propuesta, revise cantidades y precios, y confirme la aprobación antes de generar el pedido.', keywords: 'cotización venta propuesta presupuesto'},
