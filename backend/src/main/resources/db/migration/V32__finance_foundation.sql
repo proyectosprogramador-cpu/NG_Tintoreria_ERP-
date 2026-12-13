@@ -65,6 +65,7 @@ CREATE TABLE fin_money_movements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   movement_number varchar(40) NOT NULL UNIQUE,
   wallet_id uuid NOT NULL REFERENCES fin_wallets(id),
+  counter_account_id uuid NOT NULL REFERENCES fin_accounts(id),
   entry_id uuid NOT NULL UNIQUE REFERENCES fin_entries(id),
   movement_date date NOT NULL,
   direction varchar(4) NOT NULL CHECK(direction IN ('IN','OUT')),
