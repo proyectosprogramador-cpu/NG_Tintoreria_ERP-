@@ -24,6 +24,7 @@ import {SystemHealthCenter} from './system-health';
 import {CopilotWidget} from './copilot';
 import {CommunicationsCenter} from './communications';
 import {FinanceCenter} from './finance';
+import {FinanceObligations} from './finance-obligations';
 import {invalidateCompanyBrand,removeCompanyLogo,uploadCompanyLogo,useCompanyBrand} from './branding';
 import {codeText,digitsOnly,emailText,personText,preventInvalidNumberKey,validDigits,validEmail,validPerson} from './input-validation';
 
@@ -140,6 +141,8 @@ function App(){
     {route==='inventory'&&<Inventory canMove={can('INVENTORY_MOVEMENTS')} canCreateItem={can('INVENTORY_ITEMS_WRITE')} canReserve={can('INVENTORY_RESERVE')} canRequestRead={can('PURCHASE_REQUESTS_READ')} canRequest={can('PURCHASE_REQUESTS_WRITE')} canApprove={can('PURCHASE_REQUESTS_APPROVE')} canPurchaseRead={can('PURCHASE_ORDERS_READ')} canPurchaseWrite={can('PURCHASE_ORDERS_WRITE')} canPurchaseApprove={can('PURCHASE_ORDERS_APPROVE')} canReceive={can('PURCHASE_RECEIPTS')} canSupplierRead={can('SUPPLIERS_READ')} canSupplierWrite={can('SUPPLIERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
     {route==='finance-ledger'&&<FinanceCenter area="ledger" canWrite={can('FINANCE_WRITE')} canPost={can('FINANCE_POST')} canClose={can('FINANCE_CLOSE')} onError={setError}/>}
     {route==='finance-treasury'&&<FinanceCenter area="treasury" canWrite={can('TREASURY_WRITE')} canPost={can('FINANCE_POST')} canClose={false} onError={setError}/>}
+    {route==='finance-receivables'&&<FinanceObligations side="AR" canWrite={can('RECEIVABLES_WRITE')} canSettle={can('RECEIVABLES_SETTLE')&&can('TREASURY_WRITE')&&can('FINANCE_POST')} onError={setError}/>}
+    {route==='finance-payables'&&<FinanceObligations side="AP" canWrite={can('PAYABLES_WRITE')} canSettle={can('PAYABLES_SETTLE')&&can('TREASURY_WRITE')&&can('FINANCE_POST')} onError={setError}/>}
     {route==='company'&&<Company canWrite={can('COMPANY_WRITE')} onError={setError}/>}
     {route==='imports'&&<DataImportCenter canWrite={can('DATA_IMPORT_WRITE')} onError={setError}/>}
     {route==='users'&&<Users canWrite={can('USERS_WRITE')} canSecurityManage={can('SECURITY_MANAGE')} onError={setError}/>}
