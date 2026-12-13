@@ -43,10 +43,13 @@ test('all active modules have unique routes and implementation-backed permission
   const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
   const allRoutes = routes(groups);
   assert.equal(new Set(allRoutes).size, allRoutes.length);
-  assert.equal(allRoutes.length, 29);
+  assert.equal(allRoutes.length, 31);
   for (const group of groups) for (const item of group.items) {
     assert.ok(item.permission.endsWith('_READ'));
     assert.ok(item.help.length > 30);
   }
-  for (const planned of ['accounting', 'payroll', 'banking', 'invoices']) assert.equal(availableRoute(groups, planned), false);
+  for (const planned of ['payroll', 'invoices', 'letters']) assert.equal(availableRoute(groups, planned), false);
+  const finance = visibleNavigation(new Set(['FINANCE_READ', 'TREASURY_READ']));
+  assert.deepEqual(new Set(routes(finance)), new Set(['finance-ledger', 'finance-treasury']));
+  assert.equal(availableRoute(visibleNavigation(new Set(['INVENTORY_READ'])), 'finance-ledger'), false);
 });
