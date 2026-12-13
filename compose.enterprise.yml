@@ -1,0 +1,81 @@
+# Archivo independiente: no combinar con docker-compose.yml.
+# Cada empresa/prueba usa un ERP_INSTANCE_NAME, puerto, secretos y archivo env propios.
+name: ${ERP_INSTANCE_NAME:?Defina ERP_INSTANCE_NAME para identificar la instalacion}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ng_tintoreria_empresa}
+      POSTGRES_USER: ${POSTGRES_USER:-ngerp_empresa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina una clave privada para PostgreSQL}
+    volumes:
+      - enterprise_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      APP_DEMO_SEED: "false"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-ng_tintoreria_empresa}
+      DB_USER: ${POSTGRES_USER:-ngerp_empresa}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Defina una clave privada para PostgreSQL}
+      ERP_JWT_SECRET: ${ERP_JWT_SECRET:?Defina un secreto JWT exclusivo de esta instalacion}
+      ERP_JWT_EXPIRATION_MINUTES: ${ERP_JWT_EXPIRATION_MINUTES:-480}
+      ERP_MAX_LOGIN_ATTEMPTS: ${ERP_MAX_LOGIN_ATTEMPTS:-5}
+      ERP_LOGIN_LOCK_MINUTES: ${ERP_LOGIN_LOCK_MINUTES:-15}
+      ERP_BOOTSTRAP_ADMIN_EMAIL: ${ERP_BOOTSTRAP_ADMIN_EMAIL:?Defina el correo del administrador inicial}
+      ERP_BOOTSTRAP_ADMIN_PASSWORD: ${ERP_BOOTSTRAP_ADMIN_PASSWORD:?Defina una clave temporal exclusiva del administrador}
+      ERP_BOOTSTRAP_ADMIN_NAME: ${ERP_BOOTSTRAP_ADMIN_NAME:-Administrador}
+      ERP_PUBLIC_BASE_URL: ${ERP_PUBLIC_BASE_URL:?Defina la URL de acceso de esta instalacion}
+      ERP_PASSWORD_RESET_EMAIL_FROM: ${ERP_PASSWORD_RESET_EMAIL_FROM:-no-reply@ng.local}
+      ERP_STORAGE_ROOT: /app/data/files
+      COPILOT_LLM_ENABLED: "false"
+      COPILOT_NOTIFY_ENABLED: ${COPILOT_NOTIFY_ENABLED:-false}
+      COPILOT_NOTIFY_DRY_RUN: ${COPILOT_NOTIFY_DRY_RUN:-true}
+      COPILOT_NOTIFY_EMAIL_FROM: ${COPILOT_NOTIFY_EMAIL_FROM:-no-reply@ng.local}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    volumes:
+      - enterprise_files:/app/data/files
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    environment:
+      PORT: "80"
+    volumes:
+      - ./frontend/nginx.local.conf:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    # Inicialmente solo accesible desde el servidor; configure HTTPS/acceso LAN antes del uso real.
+    ports:
+      - "${ERP_BIND_ADDRESS:-127.0.0.1}:${ERP_PORT:-8090}:80"
+
+volumes:
+  enterprise_pgdata:
+  enterprise_files:
