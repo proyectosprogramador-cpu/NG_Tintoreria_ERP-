@@ -50,6 +50,8 @@ const navigation: NavigationGroup[] = [
   ]},
   {id: 'finance', label: 'Finanzas y tesorería', items: [
     {route: 'finance-ledger', label: 'Contabilidad', permission: 'FINANCE_READ', help: 'Configure cuentas y períodos, registre asientos balanceados y consulte las sumas. La emisión SUNAT y los libros electrónicos aún no están habilitados.', keywords: 'finanzas contabilidad asiento mayor diario balance plan contable pcge'},
+    {route: 'finance-receivables', label: 'Cuentas por cobrar', permission: 'RECEIVABLES_READ', help: 'Controle documentos de clientes, vencimientos y abonos parciales. Registrar una factura externa no significa emitirla en SUNAT.', keywords: 'cuentas cobrar cxc clientes factura saldo cartera cobranza recibos'},
+    {route: 'finance-payables', label: 'Cuentas por pagar', permission: 'PAYABLES_READ', help: 'Controle deudas de proveedores, vencimientos y pagos parciales. Cada salida de caja se vincula con su asiento.', keywords: 'cuentas pagar cxp proveedores deuda facturas vencimientos'},
     {route: 'finance-treasury', label: 'Cajas y bancos', permission: 'TREASURY_READ', help: 'Registre cajas y cuentas bancarias con cuentas contables asociadas. Los ingresos y egresos crean asientos; todavía no son transferencias bancarias reales.', keywords: 'tesorería caja banco efectivo ingreso egreso pago cobro movimiento'},
   ]},
   {id: 'administration', label: 'Configuración', items: [
