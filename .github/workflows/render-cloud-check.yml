@@ -81,3 +81,4 @@ jobs:
             sleep 0.5
           done
           python frontend/tests/finance-obligations.spec.py
+          python frontend/tests/treasury-operations.spec.py
