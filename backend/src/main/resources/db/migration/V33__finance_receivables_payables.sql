@@ -66,3 +66,9 @@ SELECT r.id,p.id FROM roles r JOIN permissions p ON p.code IN
   'PAYABLES_READ','PAYABLES_WRITE','PAYABLES_SETTLE')
 WHERE r.code IN ('FINANCE','ADMIN')
 ON CONFLICT DO NOTHING;
+
+-- Finanzas consulta OC para vincular comprobantes; no obtiene permiso de compra ni recepción.
+INSERT INTO role_permissions(role_id,permission_id)
+SELECT r.id,p.id FROM roles r JOIN permissions p ON p.code='PURCHASE_ORDERS_READ'
+WHERE r.code='FINANCE'
+ON CONFLICT DO NOTHING;
