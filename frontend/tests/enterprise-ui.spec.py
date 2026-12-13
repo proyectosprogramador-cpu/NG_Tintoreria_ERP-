@@ -275,7 +275,8 @@ class EnterpriseUiTests(unittest.TestCase):
         page.get_by_role('button', name='＋ Solicitar insumos', exact=True).click()
         modal = page.locator('.inventory-modal')
         modal.get_by_label('Motivo de reposición *', exact=True).fill('PRUEBA FICTICIA QA: reposición de 25 kg')
-        modal.get_by_label('Prioridad *', exact=True).select_option('HIGH')
+        # Implicit labels around selects can include the option text in the label.
+        modal.get_by_label('Prioridad', exact=False).select_option('HIGH')
         modal.locator('.tablewrap input[type=number]').fill('25')
         modal.get_by_role('button', name='＋ Nuevo', exact=True).click()
         modal.get_by_label('Código *', exact=True).fill('QA-SAL-01')
@@ -283,7 +284,7 @@ class EnterpriseUiTests(unittest.TestCase):
         modal.get_by_role('button', name='Guardar y seleccionar', exact=True).click()
         expect(modal.locator('.purchase-item-picker select')).to_have_value(ITEM_ID)
         expect(modal.get_by_label('Motivo de reposición *', exact=True)).to_have_value('PRUEBA FICTICIA QA: reposición de 25 kg')
-        expect(modal.get_by_label('Prioridad *', exact=True)).to_have_value('HIGH')
+        expect(modal.get_by_label('Prioridad', exact=False)).to_have_value('HIGH')
         expect(modal.locator('.tablewrap input[type=number]')).to_have_value('25')
         page.screenshot(path=str(EVIDENCE / 'alta-insumo-solicitud-qa.png'))
         with page.expect_response('**/api/purchase-requests/manual'):
@@ -297,7 +298,7 @@ class EnterpriseUiTests(unittest.TestCase):
         page, api = self.page(FakeApi(permissions=PURCHASING, empty_catalog=True))
         page.get_by_role('button', name='＋ Orden de compra', exact=True).click()
         modal = page.locator('.inventory-modal')
-        modal.get_by_label('Proveedor', exact=True).select_option(SUPPLIER_ID)
+        modal.get_by_label('Proveedor', exact=False).select_option(SUPPLIER_ID)
         modal.get_by_label('Fecha esperada', exact=True).fill('2026-12-20')
         modal.get_by_label('Condición de pago', exact=True).fill('Crédito 30 días · QA')
         modal.get_by_label('Lugar entrega', exact=True).fill('PLANTA FICTICIA QA')
@@ -311,7 +312,7 @@ class EnterpriseUiTests(unittest.TestCase):
         modal.get_by_label('Nombre del insumo *', exact=True).fill('Sal industrial · FICTICIO QA')
         modal.get_by_role('button', name='Guardar y seleccionar', exact=True).click()
         expect(modal.locator('.purchase-item-picker select')).to_have_value(ITEM_ID)
-        expect(modal.get_by_label('Proveedor', exact=True)).to_have_value(SUPPLIER_ID)
+        expect(modal.get_by_label('Proveedor', exact=False)).to_have_value(SUPPLIER_ID)
         expect(modal.get_by_label('Condición de pago', exact=True)).to_have_value('Crédito 30 días · QA')
         expect(modal.get_by_label('Fecha esperada', exact=True)).to_have_value('2026-12-20')
         expect(modal.get_by_label('IGV %', exact=True)).to_have_value('0')
@@ -389,7 +390,7 @@ class EnterpriseUiTests(unittest.TestCase):
                 if kind == 'request':
                     modal.get_by_label('Motivo de reposición *', exact=True).fill('TRES FILAS FICTICIAS QA')
                 else:
-                    modal.get_by_label('Proveedor', exact=True).select_option(SUPPLIER_ID)
+                    modal.get_by_label('Proveedor', exact=False).select_option(SUPPLIER_ID)
                 modal.get_by_role('button', name='＋ Línea', exact=True).click()
                 modal.get_by_role('button', name='＋ Línea', exact=True).click()
                 rows = modal.locator('.tablewrap tbody tr')
