@@ -100,7 +100,6 @@ class ObligationPostgresTest {
     }
     @Test void duplicateReferenceAndWrongCounterpartyAreRejected(){
         createAR();
-        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->createAR());
         assertThrows(IllegalArgumentException.class,()->obligations.create("AR",
             new ObligationService.CreateInput(supplier,"INTERNAL","INTERNAL","QA-77",
                 receivableAccount,null,null,DATE,DATE.plusDays(1),BigDecimal.TEN,null),"qa"));
@@ -110,6 +109,9 @@ class ObligationPostgresTest {
         assertThrows(IllegalArgumentException.class,()->obligations.create("AR",
             new ObligationService.CreateInput(client,"INTERNAL","INTERNAL","QA-78",
                 receivableAccount,UUID.randomUUID(),null,DATE,DATE.plusDays(1),BigDecimal.TEN,null),"qa"));
+        // La restricción única de PostgreSQL aborta la transacción del test;
+        // probarla al final permite verificar antes los errores de dominio.
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->createAR());
     }
     @Test void cannotTreatInternalDocumentAsSunatOrHaveNegativeAmount(){
         assertThrows(IllegalArgumentException.class,()->obligations.create("AR",
