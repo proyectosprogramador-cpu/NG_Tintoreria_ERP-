@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [cloud-full]
   push:
-    branches: [cloud-full]
+    branches: [cloud-full, feature/finance-ar-ap-20261213]
 
 permissions:
   contents: read
