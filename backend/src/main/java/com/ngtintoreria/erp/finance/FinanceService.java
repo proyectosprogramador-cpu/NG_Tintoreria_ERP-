@@ -216,27 +216,32 @@ public class FinanceService {
         return db.queryForMap("select * from fin_wallets where id=?",id);
     }
 
+    /** Ensure a repeated client request has exactly the same accounting meaning. */
+    private Map<String,Object> verifiedRepeat(Map<String,Object> saved,MovementInput v) {
+        if(!Objects.equals(saved.get("wallet_id"),v.walletId()) ||
+           !Objects.equals(saved.get("counter_account_id"),v.counterAccountId()) ||
+           !Objects.equals(String.valueOf(saved.get("movement_date")),String.valueOf(v.date())) ||
+           !Objects.equals(saved.get("direction"),v.direction()) ||
+           money(v.amount(),false).compareTo((BigDecimal)saved.get("amount"))!=0 ||
+           !Objects.equals(saved.get("description"),v.description()==null?null:v.description().trim()) ||
+           !Objects.equals(saved.get("counterparty"),
+                   v.counterparty()==null||v.counterparty().isBlank()?null:v.counterparty().trim()))
+            throw new IllegalArgumentException("La clave única ya corresponde a una operación diferente");
+        return saved;
+    }
+
     @Transactional
     public Map<String,Object> recordMovement(MovementInput v,String actor) {
         if(v==null||v.walletId()==null)throw new IllegalArgumentException("Seleccione caja o banco");
         String key=required(v.externalKey(),"Clave única de operación",100);
         // A repeat of the exact same request returns the original movement, not another posting.
         List<Map<String,Object>> prior=db.queryForList("select * from fin_money_movements where external_key=?",key);
-        if(!prior.isEmpty()){
-            Map<String,Object> p=prior.get(0);
-            if(!Objects.equals(p.get("wallet_id"),v.walletId()) ||
-               !Objects.equals(p.get("movement_date"),v.date()) ||
-               !Objects.equals(p.get("direction"),v.direction()) ||
-               money(v.amount(),false).compareTo((BigDecimal)p.get("amount"))!=0 ||
-               !Objects.equals(p.get("description"),v.description()==null?null:v.description().trim()))
-                throw new IllegalArgumentException("La clave única ya corresponde a una operación diferente");
-            return p;
-        }
+        if(!prior.isEmpty())return verifiedRepeat(prior.get(0),v);
         Map<String,Object> wallet=db.queryForMap("select * from fin_wallets where id=? for update",v.walletId());
         if(!Boolean.TRUE.equals(wallet.get("active")))throw new IllegalArgumentException("Caja o banco inactivo");
         // Re-check after wallet lock to make retries on the same wallet safe.
         prior=db.queryForList("select * from fin_money_movements where external_key=?",key);
-        if(!prior.isEmpty())return prior.get(0);
+        if(!prior.isEmpty())return verifiedRepeat(prior.get(0),v);
         String direction=required(v.direction(),"Tipo de movimiento",4).toUpperCase(Locale.ROOT);
         if(!Set.of("IN","OUT").contains(direction))throw new IllegalArgumentException("Movimiento inválido");
         BigDecimal amount=money(v.amount(),false);
@@ -262,11 +267,12 @@ public class FinanceService {
         UUID entryId=post(v.date(),description,lines,"TREASURY",movementId,actor);
         Long seq=db.queryForObject("select nextval('fin_movement_number_seq')",Long.class);
         db.update("""
-             insert into fin_money_movements(id,movement_number,wallet_id,entry_id,movement_date,direction,
+             insert into fin_money_movements(id,movement_number,wallet_id,counter_account_id,entry_id,movement_date,direction,
                                              amount,description,counterparty,external_key,created_by)
-             values(?,?,?,?,?,?,?,?,?,?,?)
-             """,movementId,"MOV-"+String.format(Locale.ROOT,"%07d",seq),v.walletId(),entryId,
-                  v.date(),direction,amount,description,v.counterparty(),key,actor);
+             values(?,?,?,?,?,?,?,?,?,?,?,?)
+             """,movementId,"MOV-"+String.format(Locale.ROOT,"%07d",seq),v.walletId(),v.counterAccountId(),entryId,
+                  v.date(),direction,amount,description,
+                  v.counterparty()==null||v.counterparty().isBlank()?null:v.counterparty().trim(),key,actor);
         audit.recordAs(actor,"REGISTER","TREASURY",movementId.toString(),description,true);
         return db.queryForMap("select * from fin_money_movements where id=?",movementId);
     }
