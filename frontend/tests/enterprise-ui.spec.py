@@ -181,6 +181,12 @@ class FakeApi:
         if path == f'/api/quality/inspections/{INSPECTION_ID}/submit' and method == 'POST':
             self.quality['header']['status'] = 'SUBMITTED'
             return 200, self.quality
+        # El usuario admin también activa el Copilot; estas llamadas permanecen
+        # interceptadas con respuestas ficticias sin servicios externos.
+        if path == '/api/copilot/capabilities':
+            return 200, {'llmEnabled': False, 'notificationsEnabled': False, 'proactiveEnabled': False}
+        if path in ['/api/copilot/alerts', '/api/copilot/alerts/due', '/api/copilot/reminders/due']:
+            return 200, []
         self.unknown.append((method, path))
         return 404, {'message': f'QA fixture missing: {method} {path}'}
 
