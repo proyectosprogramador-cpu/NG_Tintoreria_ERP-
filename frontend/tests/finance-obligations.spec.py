@@ -100,7 +100,6 @@ class FinanceBrowser(unittest.TestCase):
             page.goto(BASE)
             page.get_by_role('button',name='Cuentas por cobrar',exact=True).click()
             expect(page.get_by_role('heading',name='Cuentas por cobrar')).to_be_visible()
-            expect(page.get_by_text('No emite facturas',exact=False)).to_have_count(0) if False else None
             page.get_by_role('button',name='+ Nueva cuenta por cobrar').click()
             page.get_by_label('Cliente *',exact=False).select_option(CLIENT)
             page.get_by_label('Referencia / serie y número *',exact=False).fill('CONTROL-QA-001')
