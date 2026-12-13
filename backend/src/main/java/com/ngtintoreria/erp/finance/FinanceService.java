@@ -174,6 +174,19 @@ public class FinanceService {
         return entry(id);
     }
 
+    // Un movimiento interno entre dos cajas/bancos usa un solo asiento de partida doble.
+    // El servicio de tesorería bloquea primero ambas cuentas en orden estable.
+    UUID postInternalTransfer(LocalDate date,String description,UUID originAccount,
+                              UUID destinationAccount,BigDecimal amount,UUID transferId,String actor){
+        BigDecimal value=money(amount,false);
+        if(originAccount==null||destinationAccount==null||originAccount.equals(destinationAccount))
+            throw new IllegalArgumentException("Las cuentas de origen y destino deben ser distintas");
+        return post(date,description,List.of(
+            new LineInput(destinationAccount,value,BigDecimal.ZERO,"Transferencia recibida"),
+            new LineInput(originAccount,BigDecimal.ZERO,value,"Transferencia enviada")
+        ),"TRANSFER",transferId,actor);
+    }
+
     public List<Map<String,Object>> wallets(){
         return db.queryForList("""
              select w.id,w.code,w.name,w.wallet_type,w.currency,w.bank_name,w.account_last_four,w.gl_account_id,
