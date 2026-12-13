@@ -27,7 +27,7 @@ public class QualityController {
 
     public record CheckRequest(UUID id,String checkType,String parameterName,String targetValue,String actualValue,String unit,String result,String notes){}
     public record InspectionRequest(Integer versionNo,String generalNotes,String defectSummary,List<CheckRequest> checks){}
-    public record SubmitRequest(String comment){}
+    public record SubmitRequest(String comment,Integer versionNo){}
     public record DecisionRequest(String result,String comment,String reprocessInstructions){}
 
     @GetMapping
@@ -117,6 +117,8 @@ public class QualityController {
         Map<String,Object> inspection=one("select * from quality_inspections where id=? for update",id);
         if(inspection==null)throw new IllegalArgumentException("La inspección no existe");
         if(!"DRAFT".equals(String.valueOf(inspection.get("status"))))throw new IllegalArgumentException("La inspección ya fue enviada para decisión");
+        if(input!=null&&input.versionNo()!=null&&input.versionNo()!=((Number)inspection.get("version_no")).intValue())
+            throw new IllegalArgumentException("La inspección cambió después de guardarla; revise la versión actual antes de finalizar");
         Integer total=jdbc.queryForObject("select count(*) from quality_checks where quality_inspection_id=?",Integer.class,id);
         Integer pending=jdbc.queryForObject("select count(*) from quality_checks where quality_inspection_id=? and result='PENDING'",Integer.class,id);
         if(total==null||total==0)throw new IllegalArgumentException("Registre pruebas antes de enviar la inspección");

@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {availableRoute, resolveRoute, searchNavigation, visibleNavigation} from '../src/navigation.ts';
+
+const routes = groups => groups.flatMap(group => group.items.map(item => item.route));
+
+test('a restricted account only sees routes granted by its permissions', () => {
+  const groups = visibleNavigation(new Set(['ORDERS_READ', 'QUALITY_READ']));
+  assert.deepEqual(new Set(routes(groups)), new Set(['orders', 'order-traceability', 'client-analytics', 'quality']));
+  assert.equal(availableRoute(groups, 'users'), false);
+  assert.equal(availableRoute(groups, 'systemhealth'), false);
+  assert.deepEqual(searchNavigation(groups, 'usuarios'), []);
+});
+
+test('the entry page falls back to an authorized route, without loading the dashboard', () => {
+  const groups = visibleNavigation(new Set(['INVENTORY_READ']));
+  assert.equal(resolveRoute(groups, 'dashboard'), 'inventory');
+  assert.equal(resolveRoute(groups, 'users'), 'inventory');
+  assert.equal(availableRoute(groups, 'inventory'), true);
+});
+
+test('an account without assigned permissions has no navigable module', () => {
+  const groups = visibleNavigation(new Set());
+  assert.deepEqual(groups, []);
+  assert.equal(resolveRoute(groups, 'dashboard'), '');
+});
+
+test('menu search accepts accents, case and multiple words', () => {
+  const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
+  assert.deepEqual(routes(searchNavigation(groups, '  PRODUCCION PROGRAMACION  ')), ['production']);
+  assert.deepEqual(routes(searchNavigation(groups, 'recepcion telas')), ['receptions']);
+  assert.deepEqual(routes(searchNavigation(groups, 'trazabilidad')), ['order-traceability']);
+  assert.equal(routes(searchNavigation(groups, 'compras')).includes('inventory'), true);
+});
+
+test('search clearing preserves all authorized modules and the selected route', () => {
+  const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
+  assert.deepEqual(searchNavigation(groups, '  '), groups);
+  assert.equal(resolveRoute(groups, 'documents'), 'documents');
+});
+
+test('all active modules have unique routes and implementation-backed permissions', () => {
+  const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
+  const allRoutes = routes(groups);
+  assert.equal(new Set(allRoutes).size, allRoutes.length);
+  assert.equal(allRoutes.length, 29);
+  for (const group of groups) for (const item of group.items) {
+    assert.ok(item.permission.endsWith('_READ'));
+    assert.ok(item.help.length > 30);
+  }
+  for (const planned of ['accounting', 'payroll', 'banking', 'invoices']) assert.equal(availableRoute(groups, planned), false);
+});

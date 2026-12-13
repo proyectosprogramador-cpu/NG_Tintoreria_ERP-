@@ -67,6 +67,10 @@ services:
       context: ./frontend
     container_name: ng_tintoreria_frontend
     restart: unless-stopped
+    environment:
+      PORT: "80"
+    volumes:
+      - ./frontend/nginx.local.conf:/etc/nginx/templates/default.conf.template:ro
     depends_on:
       backend:
         condition: service_healthy

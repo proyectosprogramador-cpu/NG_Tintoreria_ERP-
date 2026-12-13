@@ -76,3 +76,7 @@ id_ed25519
 # Archivos locales de despliegue
 docker-compose.override.yml
 compose.override.yaml
+
+# Archivos temporales de las pruebas de interfaz
+__pycache__/
+*.py[cod]

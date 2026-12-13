@@ -1,8 +1,9 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {codeText,digitsOnly,emailText,personText,validDigits,validEmail,validPerson} from './input-validation';
+import {selectCreatedItem} from './purchase-draft';
 
 type Props={
-  canMove:boolean; canReserve:boolean; canRequestRead:boolean; canRequest:boolean; canApprove:boolean;
+  canMove:boolean; canCreateItem:boolean; canReserve:boolean; canRequestRead:boolean; canRequest:boolean; canApprove:boolean;
   canPurchaseRead:boolean; canPurchaseWrite:boolean; canPurchaseApprove:boolean; canReceive:boolean; canReportsExport:boolean; canSupplierRead:boolean; canSupplierWrite:boolean;
   onError:(message:string)=>void;
 };
@@ -42,8 +43,8 @@ const orderNames:Record<string,string>={DRAFT:'Borrador',ISSUED:'Emitida',SENT:'
 const stockNames:Record<string,string>={NORMAL:'Normal',LOW:'Stock bajo',NO_STOCK:'Sin stock'};
 const pill=(s:string)=>['NORMAL','APPROVED','ACTIVE','RECEIVED','CLOSED'].includes(s)?'statuspill good':['NO_STOCK','CANCELLED'].includes(s)?'statuspill bad':['LOW','DRAFT','REQUESTED','PARTIALLY_RECEIVED'].includes(s)?'statuspill warn':'statuspill';
 
-function Modal({title,onClose,children,wide=false}:{title:string;onClose:()=>void;children:React.ReactNode;wide?:boolean}){
-  return <div className="modalback" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><div className={`modal inventory-modal ${wide?'inventory-modal-wide':''}`}><div className="panelhead"><h3>{title}</h3><button onClick={onClose}>✕</button></div>{children}</div></div>
+function Modal({title,onClose,children,wide=false,closeDisabled=false}:{title:string;onClose:()=>void;children:React.ReactNode;wide?:boolean;closeDisabled?:boolean}){
+  return <div className="modalback" onMouseDown={e=>{if(e.target===e.currentTarget&&!closeDisabled)onClose()}}><div className={`modal inventory-modal ${wide?'inventory-modal-wide':''}`}><div className="panelhead"><h3>{title}</h3><button disabled={closeDisabled} onClick={()=>{if(!closeDisabled)onClose()}} aria-label="Cerrar ventana">✕</button></div>{children}</div></div>
 }
 
 function ExportButtons({base,onError}:{base:string;onError:(m:string)=>void}){
@@ -52,7 +53,7 @@ function ExportButtons({base,onError}:{base:string;onError:(m:string)=>void}){
 }
 
 export function Inventory(props:Props){
- const {canMove,canRequestRead,canRequest,canApprove,canPurchaseRead,canPurchaseWrite,canPurchaseApprove,canReceive,canReportsExport,canSupplierRead,canSupplierWrite,onError}=props;
+ const {canMove,canCreateItem,canRequestRead,canRequest,canApprove,canPurchaseRead,canPurchaseWrite,canPurchaseApprove,canReceive,canReportsExport,canSupplierRead,canSupplierWrite,onError}=props;
  const [summary,setSummary]=useState<any>({}),[items,setItems]=useState<any[]>([]),[movements,setMovements]=useState<any[]>([]),[reservations,setReservations]=useState<any[]>([]),[requests,setRequests]=useState<any[]>([]),[orders,setOrders]=useState<any[]>([]),[suppliers,setSuppliers]=useState<any[]>([]);
  const [view,setView]=useState('STOCK'),[search,setSearch]=useState(''),[itemEdit,setItemEdit]=useState<any|null>(null),[moveEdit,setMoveEdit]=useState<any|null>(null),[requestDetail,setRequestDetail]=useState<any|null>(null),[orderDetail,setOrderDetail]=useState<any|null>(null),[manualOrder,setManualOrder]=useState<any|null>(null),[manualRequest,setManualRequest]=useState<any|null>(null),[busy,setBusy]=useState(false);
 
@@ -70,13 +71,24 @@ export function Inventory(props:Props){
  async function saveRequestDraft(id:string,notes:string,lines:any[]){try{setBusy(true);const out=await api(`/purchase-requests/${id}`,{method:'PUT',body:JSON.stringify({notes,lines:lines.map(x=>({id:x.id,requestedQuantity:Number(x.requested_quantity)}))})});setRequestDetail(out);await load()}catch(e:any){onError(e.message)}finally{setBusy(false)}}
  async function createOrderFromRequest(id:string){try{setBusy(true);const out=await api(`/purchase-orders/from-request/${id}`,{method:'POST'});setRequestDetail(null);setOrderDetail(out);setView('ORDERS');await load()}catch(e:any){onError(e.message)}finally{setBusy(false)}}
  async function openOrder(id:string){try{setOrderDetail(await api('/purchase-orders/'+id))}catch(e:any){onError(e.message)}}
- async function saveOrder(id:string,draft:any,lines:any[]){try{setBusy(true);const body={...draft,discount:Number(draft.discount||0),igvRate:Number(draft.igv_rate??draft.igvRate??18),lines:lines.map(x=>({id:x.id,inventoryItemId:x.inventory_item_id,quantity:Number(x.quantity),unit:x.unit,unitPrice:Number(x.unit_price||0),lineDiscount:Number(x.line_discount||0)}))};const out=await api(`/purchase-orders/${id}`,{method:'PUT',body:JSON.stringify(body)});setOrderDetail(out);await load()}catch(e:any){onError(e.message)}finally{setBusy(false)}}
+ async function saveOrder(id:string,draft:any,lines:any[]){try{setBusy(true);const body={...draft,discount:Number(draft.discount||0),igvRate:Number(draft.igvRate??draft.igv_rate??18),lines:lines.map(x=>({id:x.id,inventoryItemId:x.inventory_item_id,quantity:Number(x.quantity),unit:x.unit,unitPrice:Number(x.unit_price||0),lineDiscount:Number(x.line_discount||0)}))};const out=await api(`/purchase-orders/${id}`,{method:'PUT',body:JSON.stringify(body)});setOrderDetail(out);await load()}catch(e:any){onError(e.message)}finally{setBusy(false)}}
  async function orderAction(id:string,action:string){try{setBusy(true);const out=await api(`/purchase-orders/${id}/action`,{method:'POST',body:JSON.stringify({action})});setOrderDetail(out);await load()}catch(e:any){onError(e.message)}finally{setBusy(false)}}
  async function receiveOrder(id:string,body:any){try{setBusy(true);const out=await api(`/purchase-orders/${id}/receipts`,{method:'POST',body:JSON.stringify(body)});setOrderDetail(out);await load();return true}catch(e:any){onError(e.message);return false}finally{setBusy(false)}}
  async function createSupplier(data:any){
   if(!canSupplierWrite)throw new Error('No tiene permiso para registrar proveedores.');
   const saved=await api('/suppliers',{method:'POST',body:JSON.stringify({...data,active:true})});
   setSuppliers((prev:any[])=>[...prev,saved].sort((x,y)=>String(x.name).localeCompare(String(y.name),'es')));
+  return saved;
+ }
+ async function createQuickItem(data:any){
+  if(!canCreateItem)throw new Error('No tiene permiso para dar de alta insumos.');
+  const saved=await api('/inventory/items/quick',{method:'POST',body:JSON.stringify({
+   code:data.code,name:data.name,baseUnit:data.baseUnit,
+   minimumStock:0,safetyStock:0,standardCost:null,active:true
+  })});
+  setItems((prev:any[])=>[...prev.filter(x=>x.id!==saved.id),saved]
+    .sort((a,b)=>String(a.name).localeCompare(String(b.name),'es')));
+  setSummary((prev:any)=>({...prev,items:Number(prev.items||0)+1,noStock:Number(prev.noStock||0)+1}));
   return saved;
  }
  async function createManualRequest(draft:any){
@@ -89,10 +101,10 @@ export function Inventory(props:Props){
     setManualRequest(null);setRequestDetail(out);setView('REQUESTS');await load();
    }finally{setBusy(false)}
   }
-  async function createManualOrder(draft:any){try{setBusy(true);const out=await api('/purchase-orders/manual',{method:'POST',body:JSON.stringify({...draft,discount:Number(draft.discount||0),igvRate:Number(draft.igvRate||18),lines:draft.lines.map((x:any)=>({inventoryItemId:x.inventoryItemId,quantity:Number(x.quantity),unit:x.unit,unitPrice:Number(x.unitPrice||0),lineDiscount:Number(x.lineDiscount||0)}))})});setManualOrder(null);setOrderDetail(out);setView('ORDERS');await load()}catch(e:any){onError(e.message)}finally{setBusy(false)}}
+  async function createManualOrder(draft:any){try{setBusy(true);const out=await api('/purchase-orders/manual',{method:'POST',body:JSON.stringify({...draft,discount:Number(draft.discount||0),igvRate:Number(draft.igvRate??18),lines:draft.lines.map((x:any)=>({inventoryItemId:x.inventoryItemId,quantity:Number(x.quantity),unit:x.unit,unitPrice:Number(x.unitPrice||0),lineDiscount:Number(x.lineDiscount||0)}))})});setManualOrder(null);setOrderDetail(out);setView('ORDERS');await load()}catch(e:any){onError(e.message)}finally{setBusy(false)}}
 
  return <>
-  <div className="sales-head"><div><h2>Almacén, Kardex y Compras</h2><p>Existencias reales, reservas por OP, solicitudes, órdenes de compra, recepciones y reportes.</p></div><div className="actionbar">{canRequest&&<button className="primary" onClick={()=>{setView('REQUESTS');setManualRequest({priority:'NORMAL',notes:'',lines:[{inventoryItemId:'',quantity:''}]})}}>＋ Solicitar insumos</button>}{canPurchaseWrite&&<button onClick={()=>setManualOrder({supplierId:'',expectedDate:'',currency:'PEN',paymentTerms:'',deliveryAddress:'',notes:'',discount:0,igvRate:18,lines:[{inventoryItemId:items[0]?.id||'',quantity:'',unit:items[0]?.baseUnit||'KG',unitPrice:'',lineDiscount:0}]})}>＋ Orden de compra</button>}{canMove&&<button onClick={()=>setItemEdit({code:'',name:'',baseUnit:'KG',minimumStock:0,safetyStock:0,standardCost:'',active:true})}>＋ Insumo</button>}{canMove&&<button className="primary" onClick={()=>setMoveEdit({inventoryItemId:items[0]?.id||'',movementType:'INITIAL_STOCK',quantity:'',lotCode:'GENERAL',unitCost:'',comment:''})}>＋ Movimiento</button>}</div></div>
+  <div className="sales-head"><div><h2>Almacén, Kardex y Compras</h2><p>Existencias reales, reservas por OP, solicitudes, órdenes de compra, recepciones y reportes.</p></div><div className="actionbar">{canRequest&&<button className="primary" onClick={()=>{setView('REQUESTS');setManualRequest({priority:'NORMAL',notes:'',lines:[{inventoryItemId:'',quantity:''}]})}}>+ Solicitar insumos</button>}{canPurchaseWrite&&<button onClick={()=>setManualOrder({supplierId:'',expectedDate:'',currency:'PEN',paymentTerms:'',deliveryAddress:'',notes:'',discount:0,igvRate:18,lines:[{inventoryItemId:items[0]?.id||'',quantity:'',unit:items[0]?.baseUnit||'KG',unitPrice:'',lineDiscount:0}]})}>+ Orden de compra</button>}{canMove&&<button onClick={()=>setItemEdit({code:'',name:'',baseUnit:'KG',minimumStock:0,safetyStock:0,standardCost:'',active:true})}>+ Insumo</button>}{canMove&&<button className="primary" onClick={()=>setMoveEdit({inventoryItemId:items[0]?.id||'',movementType:'INITIAL_STOCK',quantity:'',lotCode:'GENERAL',unitCost:'',comment:''})}>+ Movimiento</button>}</div></div>
   <div className="grid sales-kpis"><div className="card"><small>Insumos</small><strong>{summary.items||0}</strong><span>Activos en almacén</span></div><div className="card"><small>Stock bajo</small><strong>{summary.lowStock||0}</strong><span>Requieren reposición</span></div><div className="card"><small>Sin stock</small><strong>{summary.noStock||0}</strong><span>Existencia física cero</span></div><div className="card"><small>OP con faltantes</small><strong>{summary.productionShortages||0}</strong><span>Producción bloqueada</span></div></div>
   <div className="tabs production-tabs"><button className={view==='STOCK'?'active':''} onClick={()=>setView('STOCK')}>Existencias</button><button className={view==='KARDEX'?'active':''} onClick={()=>setView('KARDEX')}>Kardex</button><button className={view==='RESERVATIONS'?'active':''} onClick={()=>setView('RESERVATIONS')}>Reservas OP</button>{canRequestRead&&<button className={view==='REQUESTS'?'active':''} onClick={()=>setView('REQUESTS')}>Solicitudes de compra</button>}{canPurchaseRead&&<button className={view==='ORDERS'?'active':''} onClick={()=>setView('ORDERS')}>Órdenes de compra</button>}</div>
 
@@ -104,15 +116,46 @@ export function Inventory(props:Props){
 
   {itemEdit&&<Modal title={itemEdit.id?'Editar insumo':'Nuevo insumo'} onClose={()=>setItemEdit(null)}><div className="formgrid"><label>Código<input maxLength={40} value={itemEdit.code||''} onChange={e=>setItemEdit({...itemEdit,code:codeText(e.target.value,40)})}/></label><label>Nombre<input value={itemEdit.name||''} onChange={e=>setItemEdit({...itemEdit,name:e.target.value})}/></label><label>Unidad base<input maxLength={20} value={itemEdit.baseUnit||'KG'} onChange={e=>setItemEdit({...itemEdit,baseUnit:codeText(e.target.value,20)})}/></label><label>Stock mínimo<input type="number" min="0" step="0.001" value={itemEdit.minimumStock??0} onChange={e=>setItemEdit({...itemEdit,minimumStock:Number(e.target.value)})}/></label><label>Stock seguridad<input type="number" min="0" step="0.001" value={itemEdit.safetyStock??0} onChange={e=>setItemEdit({...itemEdit,safetyStock:Number(e.target.value)})}/></label><label>Costo estándar / referencia (PEN por unidad)<input type="number" min="0" step="0.0001" value={itemEdit.standardCost??''} onChange={e=>setItemEdit({...itemEdit,standardCost:e.target.value===''?null:Number(e.target.value)})}/></label><label>Estado<select value={String(itemEdit.active!==false)} onChange={e=>setItemEdit({...itemEdit,active:e.target.value==='true'})}><option value="true">Activo</option><option value="false">Inactivo</option></select></label></div><div className="modal-actions"><button onClick={()=>setItemEdit(null)}>Cancelar</button><button className="primary" disabled={busy||!itemEdit.code||!itemEdit.name} onClick={saveItem}>Guardar</button></div></Modal>}
   {moveEdit&&<Modal title="Registrar movimiento de almacén" onClose={()=>setMoveEdit(null)}><div className="formgrid"><label>Insumo<select value={moveEdit.inventoryItemId||''} onChange={e=>setMoveEdit({...moveEdit,inventoryItemId:e.target.value})}><option value="">Seleccione…</option>{items.filter(x=>x.active!==false).map(x=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></label><label>Movimiento<select value={moveEdit.movementType} onChange={e=>setMoveEdit({...moveEdit,movementType:e.target.value})}><option value="INITIAL_STOCK">Stock inicial</option><option value="PURCHASE_RECEIPT">Recepción de compra manual</option><option value="ADJUSTMENT_IN">Ajuste de entrada</option><option value="ADJUSTMENT_OUT">Ajuste de salida</option><option value="PRODUCTION_RETURN">Devolución de producción</option></select></label><label>Cantidad<input type="number" min="0.000001" step="0.001" value={moveEdit.quantity} onChange={e=>setMoveEdit({...moveEdit,quantity:e.target.value})}/></label><label>Lote<input maxLength={80} value={moveEdit.lotCode||''} onChange={e=>setMoveEdit({...moveEdit,lotCode:codeText(e.target.value,80)})}/></label><label>Costo unitario opcional<input type="number" min="0" step="0.0001" value={moveEdit.unitCost} onChange={e=>setMoveEdit({...moveEdit,unitCost:e.target.value})}/></label><label>Referencia<input value={moveEdit.referenceNumber||''} onChange={e=>setMoveEdit({...moveEdit,referenceNumber:e.target.value})} placeholder="OC, guía, ajuste…"/></label></div><label>Comentario<textarea rows={3} value={moveEdit.comment||''} onChange={e=>setMoveEdit({...moveEdit,comment:e.target.value})}/></label><div className="modal-actions"><button onClick={()=>setMoveEdit(null)}>Cancelar</button><button className="primary" disabled={busy||!moveEdit.inventoryItemId||!moveEdit.quantity} onClick={saveMovement}>Registrar</button></div></Modal>}
-  {manualRequest&&<ManualRequestModal draft={manualRequest} setDraft={setManualRequest} items={items} busy={busy} onClose={()=>setManualRequest(null)} onCreate={createManualRequest}/>}
-   {requestDetail&&<RequestModal dto={requestDetail} canRequest={canRequest} canApprove={canApprove} canCreateOrder={canPurchaseWrite} busy={busy} onClose={()=>setRequestDetail(null)} onStatus={requestStatus} onSave={saveRequestDraft} onCreateOrder={createOrderFromRequest}/>} 
-  {orderDetail&&<OrderModal dto={orderDetail} suppliers={suppliers} canWrite={canPurchaseWrite} canSupplierWrite={canSupplierWrite} onCreateSupplier={createSupplier} canApprove={canPurchaseApprove} canReceive={canReceive} busy={busy} onClose={()=>setOrderDetail(null)} onSave={saveOrder} onAction={orderAction} onReceive={receiveOrder} onError={onError}/>} 
-  {manualOrder&&<ManualOrderModal draft={manualOrder} setDraft={setManualOrder} items={items} suppliers={suppliers} canSupplierWrite={canSupplierWrite} onCreateSupplier={createSupplier} busy={busy} onClose={()=>setManualOrder(null)} onCreate={createManualOrder}/>} 
+  {manualRequest&&<ManualRequestModal draft={manualRequest} setDraft={setManualRequest} items={items} canCreateItem={canCreateItem} onCreateItem={createQuickItem} busy={busy} onClose={()=>setManualRequest(null)} onCreate={createManualRequest}/>}
+   {requestDetail&&<RequestModal dto={requestDetail} canRequest={canRequest} canApprove={canApprove} canCreateOrder={canPurchaseWrite} busy={busy} onClose={()=>setRequestDetail(null)} onStatus={requestStatus} onSave={saveRequestDraft} onCreateOrder={createOrderFromRequest}/>}
+  {orderDetail&&<OrderModal dto={orderDetail} suppliers={suppliers} canWrite={canPurchaseWrite} canSupplierWrite={canSupplierWrite} onCreateSupplier={createSupplier} canApprove={canPurchaseApprove} canReceive={canReceive} busy={busy} onClose={()=>setOrderDetail(null)} onSave={saveOrder} onAction={orderAction} onReceive={receiveOrder} onError={onError}/>}
+  {manualOrder&&<ManualOrderModal draft={manualOrder} setDraft={setManualOrder} items={items} suppliers={suppliers} canCreateItem={canCreateItem} onCreateItem={createQuickItem} canSupplierWrite={canSupplierWrite} onCreateSupplier={createSupplier} busy={busy} onClose={()=>setManualOrder(null)} onCreate={createManualOrder}/>}
  </>;
 }
 
-function ManualRequestModal({draft,setDraft,items,busy,onClose,onCreate}:any){
+
+function InventoryItemQuickForm({items,busy,onCancel,onSave}:any){
+ const [data,setData]=useState({code:'',name:'',baseUnit:'KG'});
+ const [saving,setSaving]=useState(false),[error,setError]=useState('');
+ const code=data.code.trim(),name=data.name.trim(),unit=data.baseUnit.trim();
+ const duplicated=items.find((item:any)=>String(item.code||'').trim().toLowerCase()===code.toLowerCase()
+  ||String(item.name||'').trim().toLowerCase()===name.toLowerCase());
+ const valid=!!code&&!!name&&!!unit&&name.length<=180&&!duplicated;
+ const submit=async()=>{
+  if(busy||saving)return;
+  if(!code||!name||!unit){setError('Código, nombre y unidad son obligatorios.');return}
+  if(duplicated){setError('El insumo ya existe en el catálogo. Selecciónelo en la lista.');return}
+  try{setError('');setSaving(true);await onSave({code,name,baseUnit:unit})}
+  catch(e:any){setError(e?.message||'No se pudo registrar el insumo.')}
+  finally{setSaving(false)}
+ };
+ return <div className="nested-modal">
+  <div className="panelhead"><div><h4>Nuevo insumo</h4><p>Se guardará en Almacén con stock inicial cero y se seleccionará en esta línea. La solicitud u OC se guardará por separado.</p></div></div>
+  <fieldset className="purchase-form-section" disabled={busy||saving}><div className="formgrid">
+   <label>Código *<input maxLength={40} value={data.code} onChange={e=>{setError('');setData(old=>({...old,code:codeText(e.target.value,40)}))}} placeholder="INS-001"/></label>
+   <label>Nombre del insumo *<input maxLength={180} value={data.name} onChange={e=>{setError('');setData(old=>({...old,name:e.target.value}))}} placeholder="Ej.: Ácido acético"/></label>
+   <label>Unidad base *<input maxLength={20} value={data.baseUnit} onChange={e=>{setError('');setData(old=>({...old,baseUnit:codeText(e.target.value,20)}))}} placeholder="KG, L, UND…"/></label>
+  </div></fieldset>
+  {duplicated&&code&&name&&<div className="form-alert" role="alert">Insumo similar existente: {duplicated.code} · {duplicated.name}. Utilice el insumo del catálogo.</div>}
+  {error&&<div className="form-alert" role="alert">{error}</div>}
+  <div className="modal-actions"><button type="button" disabled={busy||saving} onClick={onCancel}>Cancelar</button><button type="button" className="primary" disabled={busy||saving||!valid} onClick={submit}>{saving?'Registrando…':'Guardar y seleccionar'}</button></div>
+ </div>;
+}
+
+function ManualRequestModal({draft,setDraft,items,canCreateItem,onCreateItem,busy,onClose,onCreate}:any){
+  const [addingItemLine,setAddingItemLine]=useState<number|null>(null);
   const [error,setError]=useState('');
+  const parentLocked=busy||addingItemLine!==null;
   const activeItems=items.filter((item:any)=>item.active!==false);
   const patchLine=(idx:number,key:string,value:string)=>setDraft((old:any)=>({...old,lines:old.lines.map((x:any,i:number)=>i===idx?{...x,[key]:value}:x)}));
   const addLine=()=>setDraft((old:any)=>({...old,lines:[...old.lines,{inventoryItemId:'',quantity:''}]}));
@@ -122,22 +165,31 @@ function ManualRequestModal({draft,setDraft,items,busy,onClose,onCreate}:any){
   const valid=String(draft.notes||'').trim().length>0&&String(draft.notes||'').length<=500
    &&draft.lines.length>0&&draft.lines.length<=50&&!duplicated
    &&draft.lines.every((x:any)=>x.inventoryItemId&&Number.isFinite(Number(x.quantity))&&Number(x.quantity)>0);
-  const submit=async()=>{if(!valid){setError('Complete el motivo, los insumos y las cantidades positivas, sin duplicados.');return}
+  const submit=async()=>{if(parentLocked)return;if(!valid){setError('Complete el motivo, los insumos y las cantidades positivas, sin duplicados.');return}
    try{setError('');await onCreate(draft)}catch(e:any){setError(e?.message||'No se pudo crear la solicitud')}}
-  return <Modal title="Nueva solicitud de insumos / reposición" onClose={onClose} wide>
+  return <Modal title="Nueva solicitud de insumos / reposición" onClose={onClose} closeDisabled={parentLocked} wide>
+   <fieldset className="purchase-form-section" disabled={parentLocked}>
    <p className="inventory-note">Almacén registra la necesidad. Compras o Administración aprueba la solicitud antes de generar una orden de compra.</p>
    <div className="formgrid"><label>Prioridad *<select value={draft.priority} onChange={e=>setDraft((old:any)=>({...old,priority:e.target.value}))}><option value="NORMAL">Normal</option><option value="HIGH">Alta</option><option value="URGENT">Urgente</option></select></label>
    <label>Motivo de reposición *<textarea rows={2} maxLength={500} value={draft.notes} onChange={e=>setDraft((old:any)=>({...old,notes:e.target.value}))} placeholder="Ej.: reponer sal para mantener el stock mínimo"/></label></div>
-   <div className="panelhead"><div><h4>Insumos solicitados</h4><p>Puede seleccionar varios insumos del maestro de Almacén.</p></div><button disabled={busy||draft.lines.length>=50||!activeItems.length} onClick={addLine}>＋ Línea</button></div>
+   <div className="panelhead"><div><h4>Insumos solicitados</h4><p>Puede seleccionar varios insumos del maestro de Almacén.</p></div><button disabled={busy||draft.lines.length>=50} onClick={addLine}>+ Línea</button></div>
    <div className="tablewrap"><table><thead><tr><th>Insumo</th><th>Disponible</th><th>Cantidad solicitada</th><th>Unidad</th><th/></tr></thead><tbody>{draft.lines.map((line:any,idx:number)=>{const item=activeItems.find((x:any)=>x.id===line.inventoryItemId);return <tr key={idx}>
-    <td><select value={line.inventoryItemId} onChange={e=>patchLine(idx,'inventoryItemId',e.target.value)}><option value="">Seleccione un insumo…</option>{activeItems.map((x:any)=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></td>
+    <td><div className="purchase-item-picker"><select value={line.inventoryItemId} onChange={e=>patchLine(idx,'inventoryItemId',e.target.value)}><option value="">Seleccione un insumo…</option>{activeItems.map((x:any)=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select>{canCreateItem&&<button type="button" disabled={busy} onClick={()=>setAddingItemLine(idx)}>+ Nuevo</button>}</div></td>
     <td>{item?q(item.availableQuantity,6):'—'}</td><td><input className="qty-input" type="number" min="0.000001" step="0.001" value={line.quantity} onChange={e=>patchLine(idx,'quantity',e.target.value)}/></td>
     <td>{item?.baseUnit||'—'}</td><td><button disabled={busy||draft.lines.length===1} onClick={()=>removeLine(idx)}>Quitar</button></td>
-   </tr>})}</tbody></table></div>
+   </tr>})}</tbody></table></div></fieldset>
+   {addingItemLine!==null&&<p className="inventory-note" role="status">Termine o cancele el alta del insumo para continuar con la solicitud.</p>}
+   {addingItemLine!==null&&<InventoryItemQuickForm items={items} busy={busy} onCancel={()=>setAddingItemLine(null)} onSave={async (record:any)=>{
+    const lineIndex=addingItemLine,originalLine=draft.lines[lineIndex];
+    if(!originalLine)throw new Error('La línea de la solicitud ya no está disponible.');
+    const saved=await onCreateItem(record);
+    setDraft((old:any)=>selectCreatedItem(old,lineIndex,originalLine,saved));
+    setAddingItemLine(null);
+   }}/>}
    {duplicated&&<div className="form-alert" role="alert">El mismo insumo aparece más de una vez.</div>}
    {error&&<div className="form-alert" role="alert">{error}</div>}
-   {!activeItems.length&&<div className="form-alert" role="alert">No hay insumos activos para solicitar.</div>}
-   <div className="modal-actions"><button disabled={busy} onClick={onClose}>Cancelar</button><button className="primary" disabled={busy||!valid} onClick={submit}>{busy?'Guardando…':'Crear solicitud en borrador'}</button></div>
+   {!activeItems.length&&<div className="form-alert" role="alert">{canCreateItem?'No hay insumos activos. Utilice «+ Nuevo» para registrar el primero.':'No hay insumos activos. Solicite su registro a Almacén.'}</div>}
+   <div className="modal-actions"><button disabled={parentLocked} onClick={onClose}>Cancelar</button><button className="primary" disabled={parentLocked||!valid} onClick={submit}>{busy?'Guardando…':'Crear solicitud en borrador'}</button></div>
   </Modal>
  }
 
@@ -162,8 +214,8 @@ function OrderModal({dto,suppliers,canWrite,canSupplierWrite,onCreateSupplier,ca
  const print=()=>file(`/reports/purchase-orders/${h.id}.pdf`,true).catch((e:any)=>onError(e.message));
  return <Modal title={`Orden de compra ${h.order_number}`} onClose={onClose} wide><div className="inventory-request-head"><div><small>Estado</small><b>{orderNames[h.status]||h.status}</b><span>{h.request_number||'Reposición / manual'}</span></div><div><small>Proveedor</small><b>{h.supplier_name||'Pendiente'}</b><span>{h.supplier_ruc||''}</span></div><div><small>Total</small><b>{money(h.total,h.currency)}</b><span>{h.currency}</span></div></div>
  <div className="purchase-toolbar"><button onClick={pdf}>Descargar PDF</button><button onClick={print}>Imprimir</button>{canReceive&&['ISSUED','SENT','PARTIALLY_RECEIVED'].includes(h.status)&&<button className="primary" onClick={()=>setReceiving(true)}>Registrar recepción</button>}</div>
- <div className="formgrid"><label>Proveedor<select disabled={!editable} value={draft.supplierId} onChange={e=>chooseSupplier(e.target.value)}><option value="">Seleccione…</option>{suppliers.filter((s:any)=>s.active!==false).map((s:any)=><option key={s.id} value={s.id}>{s.ruc} · {s.name}</option>)}</select></label><label>Fecha esperada<input disabled={!editable} type="date" value={draft.expectedDate||''} onChange={e=>setDraft({...draft,expectedDate:e.target.value})}/></label><label>Moneda<select disabled={!editable} value={draft.currency} onChange={e=>setDraft({...draft,currency:e.target.value})}><option value="PEN">Soles (PEN)</option><option value="USD">Dólares (USD)</option></select></label><label>Condición de pago<input disabled={!editable} value={draft.paymentTerms||''} onChange={e=>setDraft({...draft,paymentTerms:e.target.value})}/></label><label>Lugar de entrega<input disabled={!editable} value={draft.deliveryAddress||''} onChange={e=>setDraft({...draft,deliveryAddress:e.target.value})}/></label><label>IGV %<input disabled={!editable} type="number" min="0" step="0.01" value={draft.igvRate} onChange={e=>setDraft({...draft,igvRate:e.target.value})}/></label></div>
- {editable&&canSupplierWrite&&<div className="purchase-toolbar"><button type="button" disabled={busy} onClick={()=>setAddingSupplier(v=>!v)}>{addingSupplier?'Ocultar alta de proveedor':'＋ Nuevo proveedor'}</button></div>}
+ <div className="formgrid"><label>Proveedor<select disabled={!editable} value={draft.supplierId} onChange={e=>chooseSupplier(e.target.value)}><option value="">Seleccione…</option>{suppliers.filter((s:any)=>s.active!==false).map((s:any)=><option key={s.id} value={s.id}>{s.ruc} · {s.name}</option>)}</select></label><label>Fecha esperada<input disabled={!editable} type="date" value={draft.expectedDate||''} onChange={e=>setDraft({...draft,expectedDate:e.target.value})}/></label><label>Moneda<select disabled={!editable} value={draft.currency} onChange={e=>setDraft({...draft,currency:e.target.value})}><option value="PEN">Soles (PEN)</option><option value="USD">Dólares (USD)</option></select></label><label>Condición de pago<input disabled={!editable} value={draft.paymentTerms||''} onChange={e=>setDraft({...draft,paymentTerms:e.target.value})}/></label><label>Lugar de entrega<input disabled={!editable} value={draft.deliveryAddress||''} onChange={e=>setDraft({...draft,deliveryAddress:e.target.value})}/></label><label>IGV %<input disabled={!editable} type="number" min="0" max="100" step="0.01" value={draft.igvRate} onChange={e=>setDraft({...draft,igvRate:e.target.value})}/></label></div>
+ {editable&&canSupplierWrite&&<div className="purchase-toolbar"><button type="button" disabled={busy} onClick={()=>setAddingSupplier(v=>!v)}>{addingSupplier?'Ocultar alta de proveedor':'+ Nuevo proveedor'}</button></div>}
   {addingSupplier&&<SupplierQuickForm busy={busy} onCancel={()=>setAddingSupplier(false)} onSave={async (record:any)=>{
    const saved=await onCreateSupplier(record);
    setDraft((old:any)=>({...old,supplierId:saved.id,paymentTerms:saved.paymentTerms||old.paymentTerms}));
@@ -202,6 +254,7 @@ function SupplierQuickForm({busy,onCancel,onSave}:any){
   setError('');setData((current:any)=>({...current,[key]:v}));
  };
  const submit=async()=>{
+  if(busy||saving)return;
   if(!validDigits(data.ruc,11,11)){setError('El RUC debe contener exactamente 11 dígitos.');return}
   if(!String(data.name||'').trim()){setError('Ingrese la razón social del proveedor.');return}
   if(data.contactName&&!validPerson(data.contactName)){setError('Revise el nombre del contacto.');return}
@@ -213,7 +266,7 @@ function SupplierQuickForm({busy,onCancel,onSave}:any){
  };
  return <div className="nested-modal">
   <div className="panelhead"><div><h4>Nuevo proveedor</h4><p>Se registrará en el maestro y quedará seleccionado en la OC.</p></div></div>
-  <div className="formgrid">
+  <fieldset className="purchase-form-section" disabled={busy||saving}><div className="formgrid">
    <label>RUC *<input inputMode="numeric" pattern="[0-9]*" maxLength={11} value={data.ruc} onChange={e=>update('ruc',e.target.value)}/></label>
    <label>Razón social *<input maxLength={180} value={data.name} onChange={e=>update('name',e.target.value)}/></label>
    <label>Contacto<input maxLength={180} value={data.contactName} onChange={e=>update('contactName',e.target.value)}/></label>
@@ -222,24 +275,36 @@ function SupplierQuickForm({busy,onCancel,onSave}:any){
    <label>Dirección<input maxLength={250} value={data.address} onChange={e=>update('address',e.target.value)}/></label>
    <label>Condición de pago<input maxLength={120} value={data.paymentTerms} onChange={e=>update('paymentTerms',e.target.value)} placeholder="Contado, crédito 30 días…"/></label>
    <label>Referencia bancaria<input maxLength={250} value={data.bankReference} onChange={e=>update('bankReference',e.target.value)}/></label>
-  </div>
+  </div></fieldset>
   {error&&<div className="form-alert" role="alert">{error}</div>}
   <div className="modal-actions"><button disabled={busy||saving} onClick={onCancel}>Cancelar</button><button className="primary" disabled={busy||saving||!validDigits(data.ruc,11,11)||!String(data.name||'').trim()} onClick={submit}>{saving?'Registrando…':'Guardar y seleccionar'}</button></div>
  </div>;
 }
 
-function ManualOrderModal({draft,setDraft,items,suppliers,canSupplierWrite,onCreateSupplier,busy,onClose,onCreate}:any){
+function ManualOrderModal({draft,setDraft,items,suppliers,canCreateItem,onCreateItem,canSupplierWrite,onCreateSupplier,busy,onClose,onCreate}:any){
+  const [addingItemLine,setAddingItemLine]=useState<number|null>(null);
  const [addingSupplier,setAddingSupplier]=useState(false);
+ const parentLocked=busy||addingSupplier||addingItemLine!==null;
  const patchLine=(idx:number,key:string,value:any)=>setDraft({...draft,lines:draft.lines.map((x:any,i:number)=>i===idx?{...x,[key]:value}:x)});
- const add=()=>setDraft({...draft,lines:[...draft.lines,{inventoryItemId:items[0]?.id||'',quantity:'',unit:items[0]?.baseUnit||'KG',unitPrice:'',lineDiscount:0}]});
+ const add=()=>{const first=items.find((x:any)=>x.active!==false);setDraft((old:any)=>({...old,lines:[...old.lines,{inventoryItemId:first?.id||'',quantity:'',unit:first?.baseUnit||'KG',unitPrice:'',lineDiscount:0}]}))};
  const remove=(idx:number)=>setDraft({...draft,lines:draft.lines.filter((_:any,i:number)=>i!==idx)});
  const chooseItem=(idx:number,id:string)=>{const item=items.find((x:any)=>x.id===id);setDraft({...draft,lines:draft.lines.map((x:any,i:number)=>i===idx?{...x,inventoryItemId:id,unit:item?.baseUnit||'KG'}:x)})};
  const chooseSupplier=(id:string)=>{const s=suppliers.find((x:any)=>x.id===id);setDraft({...draft,supplierId:id,paymentTerms:s?.paymentTerms||draft.paymentTerms})};
- return <Modal title="Nueva orden de compra manual / reposición" onClose={onClose} wide><div className="formgrid"><label>Proveedor<select value={draft.supplierId} onChange={e=>chooseSupplier(e.target.value)}><option value="">Seleccione…</option>{suppliers.filter((s:any)=>s.active!==false).map((s:any)=><option key={s.id} value={s.id}>{s.ruc} · {s.name}</option>)}</select></label><label>Fecha esperada<input type="date" value={draft.expectedDate} onChange={e=>setDraft({...draft,expectedDate:e.target.value})}/></label><label>Moneda<select value={draft.currency} onChange={e=>setDraft({...draft,currency:e.target.value})}><option value="PEN">Soles</option><option value="USD">Dólares</option></select></label><label>Condición de pago<input value={draft.paymentTerms} onChange={e=>setDraft({...draft,paymentTerms:e.target.value})}/></label><label>Lugar entrega<input value={draft.deliveryAddress} onChange={e=>setDraft({...draft,deliveryAddress:e.target.value})}/></label><label>IGV %<input type="number" min="0" step="0.01" value={draft.igvRate} onChange={e=>setDraft({...draft,igvRate:e.target.value})}/></label></div>{true&&canSupplierWrite&&<div className="purchase-toolbar"><button type="button" disabled={busy} onClick={()=>setAddingSupplier(v=>!v)}>{addingSupplier?'Ocultar alta de proveedor':'＋ Nuevo proveedor'}</button></div>}
+ return <Modal title="Nueva orden de compra manual / reposición" onClose={onClose} closeDisabled={parentLocked} wide><fieldset className="purchase-form-section" disabled={parentLocked}><div className="formgrid"><label>Proveedor<select value={draft.supplierId} onChange={e=>chooseSupplier(e.target.value)}><option value="">Seleccione…</option>{suppliers.filter((s:any)=>s.active!==false).map((s:any)=><option key={s.id} value={s.id}>{s.ruc} · {s.name}</option>)}</select></label><label>Fecha esperada<input type="date" value={draft.expectedDate} onChange={e=>setDraft({...draft,expectedDate:e.target.value})}/></label><label>Moneda<select value={draft.currency} onChange={e=>setDraft({...draft,currency:e.target.value})}><option value="PEN">Soles</option><option value="USD">Dólares</option></select></label><label>Condición de pago<input value={draft.paymentTerms} onChange={e=>setDraft({...draft,paymentTerms:e.target.value})}/></label><label>Lugar entrega<input value={draft.deliveryAddress} onChange={e=>setDraft({...draft,deliveryAddress:e.target.value})}/></label><label>IGV %<input type="number" min="0" max="100" step="0.01" value={draft.igvRate} onChange={e=>setDraft({...draft,igvRate:e.target.value})}/></label></div>{canSupplierWrite&&<div className="purchase-toolbar"><button type="button" disabled={busy} onClick={()=>setAddingSupplier(v=>!v)}>{addingSupplier?'Ocultar alta de proveedor':'+ Nuevo proveedor'}</button></div>}</fieldset>
+  {(addingSupplier||addingItemLine!==null)&&<p className="inventory-note" role="status">Termine o cancele el alta para continuar con la orden de compra.</p>}
   {addingSupplier&&<SupplierQuickForm busy={busy} onCancel={()=>setAddingSupplier(false)} onSave={async (record:any)=>{
    const saved=await onCreateSupplier(record);
-   setDraft((old:any)=>({...old,supplierId:saved.id,paymentTerms:saved.paymentTerms||old.paymentTerms}));
+   setDraft((old:any)=>old?{...old,supplierId:saved.id,paymentTerms:saved.paymentTerms||old.paymentTerms}:old);
    setAddingSupplier(false);
   }}/>}
-  <div className="panelhead"><h4>Insumos</h4><button onClick={add}>＋ Línea</button></div><div className="tablewrap"><table><thead><tr><th>Insumo</th><th>Cantidad</th><th>Und.</th><th>P. unitario</th><th>Desc. línea</th><th/></tr></thead><tbody>{draft.lines.map((x:any,idx:number)=><tr key={idx}><td><select value={x.inventoryItemId} onChange={e=>chooseItem(idx,e.target.value)}>{items.filter((i:any)=>i.active!==false).map((i:any)=><option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}</select></td><td><input className="qty-input" type="number" min="0.000001" step="0.001" value={x.quantity} onChange={e=>patchLine(idx,'quantity',e.target.value)}/></td><td><input className="qty-input" value={x.unit} onChange={e=>patchLine(idx,'unit',e.target.value)}/></td><td><input className="qty-input" type="number" min="0" step="0.0001" value={x.unitPrice} onChange={e=>patchLine(idx,'unitPrice',e.target.value)}/></td><td><input className="qty-input" type="number" min="0" step="0.01" value={x.lineDiscount} onChange={e=>patchLine(idx,'lineDiscount',e.target.value)}/></td><td><button disabled={draft.lines.length===1} onClick={()=>remove(idx)}>Quitar</button></td></tr>)}</tbody></table></div><label>Observaciones<textarea rows={3} value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label><div className="modal-actions"><button onClick={onClose}>Cancelar</button><button className="primary" disabled={busy||!draft.supplierId||!draft.lines.length||draft.lines.some((x:any)=>!x.inventoryItemId||Number(x.quantity)<=0)} onClick={()=>onCreate(draft)}>Crear borrador de OC</button></div></Modal>
+  <fieldset className="purchase-form-section" disabled={parentLocked}><div className="panelhead"><h4>Insumos</h4><button onClick={add}>+ Línea</button></div><div className="tablewrap"><table><thead><tr><th>Insumo</th><th>Cantidad</th><th>Und.</th><th>P. unitario</th><th>Desc. línea</th><th/></tr></thead><tbody>{draft.lines.map((x:any,idx:number)=><tr key={idx}><td><div className="purchase-item-picker"><select value={x.inventoryItemId} onChange={e=>chooseItem(idx,e.target.value)}><option value="">Seleccione un insumo…</option>{items.filter((i:any)=>i.active!==false).map((i:any)=><option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}</select>{canCreateItem&&<button type="button" disabled={busy} onClick={()=>setAddingItemLine(idx)}>+ Nuevo</button>}</div></td><td><input className="qty-input" type="number" min="0.000001" step="0.001" value={x.quantity} onChange={e=>patchLine(idx,'quantity',e.target.value)}/></td><td><input className="qty-input" value={x.unit} onChange={e=>patchLine(idx,'unit',e.target.value)}/></td><td><input className="qty-input" type="number" min="0" step="0.0001" value={x.unitPrice} onChange={e=>patchLine(idx,'unitPrice',e.target.value)}/></td><td><input className="qty-input" type="number" min="0" step="0.01" value={x.lineDiscount} onChange={e=>patchLine(idx,'lineDiscount',e.target.value)}/></td><td><button disabled={draft.lines.length===1} onClick={()=>remove(idx)}>Quitar</button></td></tr>)}</tbody></table></div></fieldset>
+  {addingItemLine!==null&&<InventoryItemQuickForm items={items} busy={busy} onCancel={()=>setAddingItemLine(null)} onSave={async (record:any)=>{
+   const lineIndex=addingItemLine,originalLine=draft.lines[lineIndex];
+   if(!originalLine)throw new Error('La línea de la orden de compra ya no está disponible.');
+   const saved=await onCreateItem(record);
+   setDraft((old:any)=>selectCreatedItem(old,lineIndex,originalLine,saved,true));
+   setAddingItemLine(null);
+  }}/>}
+  {!items.some((i:any)=>i.active!==false)&&<div className="form-alert" role="alert">{canCreateItem?'No hay insumos activos. Utilice «+ Nuevo» para registrar el primero.':'No hay insumos activos. Solicite su registro a Almacén.'}</div>}
+  <fieldset className="purchase-form-section" disabled={parentLocked}><label>Observaciones<textarea rows={3} value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label><div className="modal-actions"><button onClick={onClose}>Cancelar</button><button className="primary" disabled={busy||!draft.supplierId||!draft.lines.length||draft.lines.some((x:any)=>!x.inventoryItemId||Number(x.quantity)<=0)} onClick={()=>{if(!parentLocked)onCreate(draft)}}>Crear borrador de OC</button></div></fieldset></Modal>
 }

@@ -1,0 +1,108 @@
+name: Verificacion de compilacion ERP
+
+on:
+  push:
+    branches:
+      - feature/erp-empresarial-base-20261213
+  pull_request:
+    branches:
+      - cloud-full
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Pruebas backend (Java 21)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: erp_ci
+          POSTGRES_USER: erp_ci
+          POSTGRES_PASSWORD: ephemeral-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U erp_ci -d erp_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TRACEABILITY_TEST_DB_URL: jdbc:postgresql://localhost:5432/erp_ci
+      TRACEABILITY_TEST_DB_USER: erp_ci
+      TRACEABILITY_TEST_DB_PASSWORD: ephemeral-ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Ejecutar pruebas unitarias e integración PostgreSQL
+        run: mvn -B -f backend/pom.xml test
+      - name: Conservar resultados de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: backend/target/surefire-reports/
+
+  frontend:
+    name: Compilar frontend (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependencias reproducibles
+        run: npm ci
+        working-directory: frontend
+      - name: Verificar navegación y permisos
+        run: node --test frontend/tests/*.test.mjs
+      - name: Validar TypeScript y compilar Vite
+        run: npm run build
+        working-directory: frontend
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Preparar pruebas de interfaz
+        run: python -m pip install playwright==1.62.0
+      - name: Probar formularios y navegación con datos ficticios
+        shell: bash
+        run: |
+          if command -v google-chrome >/dev/null; then
+            export ERP_QA_CHROMIUM="$(command -v google-chrome)"
+          else
+            python -m playwright install --with-deps chromium
+          fi
+          npm --prefix frontend run dev -- --host 127.0.0.1 --port 5174 > "$RUNNER_TEMP/ng-erp-vite.log" 2>&1 &
+          erp_vite_pid=$!
+          trap 'kill "$erp_vite_pid" 2>/dev/null || true' EXIT
+          for erp_attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:5174 >/dev/null; then break; fi
+            sleep 0.5
+          done
+          python frontend/tests/enterprise-ui.spec.py
+      - name: Conservar evidencias de interfaz
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: enterprise-ui-evidence
+          path: docs/evidencias/
+          if-no-files-found: ignore
+
+  backup:
+    name: Control del respaldo por instancia
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar selección de instancia y recuperación ante fallos
+        shell: pwsh
+        run: ./scripts/tests/backup-enterprise.test.ps1
