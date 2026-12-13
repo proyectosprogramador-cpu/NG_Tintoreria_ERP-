@@ -43,7 +43,7 @@ test('all active modules have unique routes and implementation-backed permission
   const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
   const allRoutes = routes(groups);
   assert.equal(new Set(allRoutes).size, allRoutes.length);
-  assert.equal(allRoutes.length, 31);
+  assert.equal(allRoutes.length, 33);
   for (const group of groups) for (const item of group.items) {
     assert.ok(item.permission.endsWith('_READ'));
     assert.ok(item.help.length > 30);
@@ -52,4 +52,13 @@ test('all active modules have unique routes and implementation-backed permission
   const finance = visibleNavigation(new Set(['FINANCE_READ', 'TREASURY_READ']));
   assert.deepEqual(new Set(routes(finance)), new Set(['finance-ledger', 'finance-treasury']));
   assert.equal(availableRoute(visibleNavigation(new Set(['INVENTORY_READ'])), 'finance-ledger'), false);
+});
+
+test('accounts receivable and payable are independently permissioned', () => {
+  const ar=visibleNavigation(new Set(['RECEIVABLES_READ']));
+  const ap=visibleNavigation(new Set(['PAYABLES_READ']));
+  assert.deepEqual(routes(ar), ['finance-receivables']);
+  assert.deepEqual(routes(ap), ['finance-payables']);
+  assert.equal(availableRoute(ar,'finance-payables'),false);
+  assert.equal(availableRoute(ap,'finance-ledger'),false);
 });
