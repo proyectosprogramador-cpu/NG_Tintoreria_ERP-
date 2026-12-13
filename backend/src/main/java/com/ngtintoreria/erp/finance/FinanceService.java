@@ -1,0 +1,273 @@
+package com.ngtintoreria.erp.finance;
+
+import com.ngtintoreria.erp.audit.AuditService;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.*;
+
+@Service
+public class FinanceService {
+    private final JdbcTemplate db;
+    private final AuditService audit;
+    public FinanceService(JdbcTemplate db, AuditService audit) {
+        this.db=db; this.audit=audit;
+    }
+
+    public record AccountInput(String code,String name,String kind){}
+    public record PeriodInput(Integer year,Integer month){}
+    public record LineInput(UUID accountId,BigDecimal debit,BigDecimal credit,String detail){}
+    public record JournalInput(LocalDate date,String description,List<LineInput> lines){}
+    public record WalletInput(String code,String name,String type,UUID glAccountId,
+                              String bankName,String accountLastFour){}
+    public record MovementInput(UUID walletId,LocalDate date,String direction,BigDecimal amount,
+                                String description,String counterparty,UUID counterAccountId,String externalKey){}
+
+    public List<Map<String,Object>> accounts() {
+        return db.queryForList("select id,code,name,kind,active from fin_accounts order by code");
+    }
+    public List<Map<String,Object>> periods(){
+        return db.queryForList("select * from fin_periods order by fiscal_year desc,fiscal_month desc");
+    }
+    public List<Map<String,Object>> entries(){
+        return db.queryForList("""
+            select e.id,e.entry_number,e.entry_date,e.description,e.source_type,e.created_by,e.posted_at,
+                   coalesce(sum(l.debit),0) total
+            from fin_entries e join fin_entry_lines l on l.entry_id=e.id
+            group by e.id order by e.posted_at desc limit 200
+            """);
+    }
+    public Map<String,Object> entry(UUID id){
+        Map<String,Object> result=new LinkedHashMap<>(db.queryForMap(
+                "select * from fin_entries where id=?",id));
+        result.put("lines",db.queryForList("""
+                select l.line_no,l.account_id,a.code,a.name,l.debit,l.credit,l.detail
+                from fin_entry_lines l join fin_accounts a on a.id=l.account_id
+                where l.entry_id=? order by l.line_no
+                """,id));
+        return result;
+    }
+    public List<Map<String,Object>> trialBalance(){
+        return db.queryForList("""
+                select a.id,a.code,a.name,a.kind,
+                  coalesce(sum(l.debit),0) debit,coalesce(sum(l.credit),0) credit,
+                  coalesce(sum(l.debit-l.credit),0) balance
+                from fin_accounts a left join fin_entry_lines l on l.account_id=a.id
+                group by a.id order by a.code
+                """);
+    }
+
+    @Transactional
+    public Map<String,Object> createAccount(AccountInput v,String actor){
+        if(v==null)throw new IllegalArgumentException("Complete la cuenta contable");
+        String code=required(v.code(),"Código",24).toUpperCase(Locale.ROOT);
+        String name=required(v.name(),"Nombre",180);
+        String kind=required(v.kind(),"Naturaleza",16).toUpperCase(Locale.ROOT);
+        if(!code.matches("[0-9A-Z.\\-]{2,24}"))throw new IllegalArgumentException("Código de cuenta inválido");
+        if(!Set.of("ASSET","LIABILITY","EQUITY","REVENUE","EXPENSE").contains(kind))
+            throw new IllegalArgumentException("Naturaleza contable inválida");
+        UUID id=db.queryForObject("""
+           insert into fin_accounts(code,name,kind) values (?,?,?) returning id
+           """,UUID.class,code,name,kind);
+        audit.recordAs(actor,"CREATE","FINANCE_ACCOUNT",id.toString(),code,true);
+        return db.queryForMap("select id,code,name,kind,active from fin_accounts where id=?",id);
+    }
+
+    @Transactional
+    public Map<String,Object> openPeriod(PeriodInput v,String actor){
+        if(v==null||v.year()==null||v.month()==null||v.year()<2000||v.year()>2100
+                ||v.month()<1||v.month()>12)throw new IllegalArgumentException("Año o mes inválido");
+        UUID id=db.queryForObject("""
+            insert into fin_periods(fiscal_year,fiscal_month,created_by) values(?,?,?) returning id
+            """,UUID.class,v.year(),v.month(),actor);
+        audit.recordAs(actor,"OPEN","FINANCE_PERIOD",id.toString(),v.year()+"-"+v.month(),true);
+        return db.queryForMap("select * from fin_periods where id=?",id);
+    }
+
+    @Transactional
+    public Map<String,Object> closePeriod(UUID id,String actor) {
+        Map<String,Object> period=db.queryForMap("select * from fin_periods where id=? for update",id);
+        if(!"OPEN".equals(period.get("status")))throw new IllegalArgumentException("El período ya está cerrado");
+        db.update("update fin_periods set status='CLOSED',closed_by=?,closed_at=now() where id=?",actor,id);
+        audit.recordAs(actor,"CLOSE","FINANCE_PERIOD",id.toString(),"Cierre contable",true);
+        return db.queryForMap("select * from fin_periods where id=?",id);
+    }
+
+    private UUID lockedPeriod(LocalDate date) {
+        if(date==null)throw new IllegalArgumentException("Indique fecha de contabilización");
+        List<UUID> ids=db.query("""
+            select id from fin_periods where fiscal_year=? and fiscal_month=? and status='OPEN' for update
+            """,(rs,i)->(UUID)rs.getObject("id"),date.getYear(),date.getMonthValue());
+        if(ids.isEmpty())throw new IllegalArgumentException("No existe un período contable abierto para la fecha");
+        return ids.get(0);
+    }
+    private static String required(String value,String label,int max){
+        String s=value==null?"":value.trim();
+        if(s.isEmpty()||s.length()>max)throw new IllegalArgumentException(label+" obligatorio (máx. "+max+")");
+        return s;
+    }
+    private static BigDecimal money(BigDecimal n,boolean allowZero) {
+        if(n==null)throw new IllegalArgumentException("Importe obligatorio");
+        BigDecimal x;
+        try{x=n.setScale(2,RoundingMode.UNNECESSARY);}
+        catch(ArithmeticException e){throw new IllegalArgumentException("El importe admite como máximo dos decimales");}
+        if(x.signum()<0||(!allowZero&&x.signum()==0)||x.precision()>18)
+            throw new IllegalArgumentException("Importe fuera de rango");
+        return x;
+    }
+    private void activeAccount(UUID id){
+        if(id==null)throw new IllegalArgumentException("Seleccione una cuenta contable");
+        List<Boolean> enabled=db.query(
+            "select active from fin_accounts where id=?",(rs,i)->rs.getBoolean(1),id);
+        if(enabled.isEmpty()||!enabled.get(0))
+            throw new IllegalArgumentException("La cuenta contable no existe o está inactiva");
+    }
+    private UUID post(LocalDate date,String description,List<LineInput> lines,
+                      String source,UUID sourceId,String actor){
+        String memo=required(description,"Glosa",350);
+        if(lines==null||lines.size()<2||lines.size()>100)
+            throw new IllegalArgumentException("Un asiento debe tener entre 2 y 100 líneas");
+        // Lock the period before any posting; closing uses the same row lock.
+        UUID periodId=lockedPeriod(date);
+        BigDecimal debits=BigDecimal.ZERO,credits=BigDecimal.ZERO;
+        List<BigDecimal[]> amounts=new ArrayList<>();
+        for(LineInput line:lines){
+            if(line==null)throw new IllegalArgumentException("Línea contable inválida");
+            activeAccount(line.accountId());
+            BigDecimal debit=money(line.debit()==null?BigDecimal.ZERO:line.debit(),true);
+            BigDecimal credit=money(line.credit()==null?BigDecimal.ZERO:line.credit(),true);
+            if((debit.signum()>0)==(credit.signum()>0))
+                throw new IllegalArgumentException("Cada línea debe tener solo un debe o un haber positivo");
+            if(line.detail()!=null&&line.detail().length()>250)
+                throw new IllegalArgumentException("Detalle de línea demasiado largo");
+            debits=debits.add(debit);credits=credits.add(credit);
+            amounts.add(new BigDecimal[]{debit,credit});
+        }
+        if(debits.signum()==0||debits.compareTo(credits)!=0)
+            throw new IllegalArgumentException("El asiento no cuadra: total debe y haber deben ser iguales");
+        UUID id=UUID.randomUUID();
+        Long seq=db.queryForObject("select nextval('fin_entry_number_seq')",Long.class);
+        String number="FIN-"+date.getYear()+"-"+String.format(Locale.ROOT,"%07d",seq);
+        db.update("""
+            insert into fin_entries(id,entry_number,period_id,entry_date,description,source_type,source_id,created_by)
+            values(?,?,?,?,?,?,?,?)
+            """,id,number,periodId,date,memo,source,sourceId,actor);
+        for(int i=0;i<lines.size();i++){
+            LineInput line=lines.get(i);BigDecimal[] a=amounts.get(i);
+            db.update("""
+                insert into fin_entry_lines(entry_id,line_no,account_id,debit,credit,detail)
+                values(?,?,?,?,?,?)
+                """,id,i+1,line.accountId(),a[0],a[1],line.detail());
+        }
+        audit.recordAs(actor,"POST","FINANCE_ENTRY",id.toString(),number+" / "+memo,true);
+        return id;
+    }
+
+    @Transactional
+    public Map<String,Object> postJournal(JournalInput data,String actor){
+        if(data==null)throw new IllegalArgumentException("Asiento inválido");
+        UUID id=post(data.date(),data.description(),data.lines(),"MANUAL",null,actor);
+        return entry(id);
+    }
+
+    public List<Map<String,Object>> wallets(){
+        return db.queryForList("""
+             select w.id,w.code,w.name,w.wallet_type,w.currency,w.bank_name,w.account_last_four,w.gl_account_id,
+               w.active,coalesce(sum(case when m.direction='IN' then m.amount else -m.amount end),0) balance
+             from fin_wallets w left join fin_money_movements m on m.wallet_id=w.id
+             group by w.id order by w.wallet_type,w.code
+             """);
+    }
+    public List<Map<String,Object>> movements(){
+        return db.queryForList("""
+            select m.id,m.movement_number,m.wallet_id,w.code wallet_code,m.direction,m.amount,
+                   m.movement_date,m.description,m.counterparty,m.entry_id,m.created_by
+            from fin_money_movements m join fin_wallets w on w.id=m.wallet_id
+            order by m.created_at desc limit 300
+            """);
+    }
+
+    @Transactional
+    public Map<String,Object> createWallet(WalletInput v,String actor){
+        if(v==null)throw new IllegalArgumentException("Complete los datos de la caja o banco");
+        String code=required(v.code(),"Código",40).toUpperCase(Locale.ROOT);
+        if(!code.matches("[A-Z0-9._-]{2,40}"))throw new IllegalArgumentException("Código inválido");
+        String name=required(v.name(),"Descripción",180);
+        String type=required(v.type(),"Tipo",8).toUpperCase(Locale.ROOT);
+        if(!Set.of("CASH","BANK").contains(type))throw new IllegalArgumentException("Tipo de cuenta inválido");
+        activeAccount(v.glAccountId());
+        String kind=db.queryForObject("select kind from fin_accounts where id=?",String.class,v.glAccountId());
+        if(!"ASSET".equals(kind))throw new IllegalArgumentException("Caja/Banco requiere cuenta contable de activo");
+        String bank=v.bankName()==null?null:v.bankName().trim();
+        if("BANK".equals(type)&&(bank==null||bank.isBlank()||bank.length()>120))
+            throw new IllegalArgumentException("Indique el banco");
+        String last=v.accountLastFour()==null||v.accountLastFour().isBlank()?null:v.accountLastFour().trim();
+        if(last!=null&&!last.matches("[0-9]{4}"))
+            throw new IllegalArgumentException("Solo se guardan los cuatro últimos dígitos de la cuenta");
+        UUID id=db.queryForObject("""
+            insert into fin_wallets(code,name,wallet_type,gl_account_id,bank_name,account_last_four)
+            values(?,?,?,?,?,?) returning id
+            """,UUID.class,code,name,type,v.glAccountId(),bank,last);
+        audit.recordAs(actor,"CREATE","TREASURY_WALLET",id.toString(),code,true);
+        return db.queryForMap("select * from fin_wallets where id=?",id);
+    }
+
+    @Transactional
+    public Map<String,Object> recordMovement(MovementInput v,String actor) {
+        if(v==null||v.walletId()==null)throw new IllegalArgumentException("Seleccione caja o banco");
+        String key=required(v.externalKey(),"Clave única de operación",100);
+        // A repeat of the exact same request returns the original movement, not another posting.
+        List<Map<String,Object>> prior=db.queryForList("select * from fin_money_movements where external_key=?",key);
+        if(!prior.isEmpty()){
+            Map<String,Object> p=prior.get(0);
+            if(!Objects.equals(p.get("wallet_id"),v.walletId()) ||
+               !Objects.equals(p.get("movement_date"),v.date()) ||
+               !Objects.equals(p.get("direction"),v.direction()) ||
+               money(v.amount(),false).compareTo((BigDecimal)p.get("amount"))!=0 ||
+               !Objects.equals(p.get("description"),v.description()==null?null:v.description().trim()))
+                throw new IllegalArgumentException("La clave única ya corresponde a una operación diferente");
+            return p;
+        }
+        Map<String,Object> wallet=db.queryForMap("select * from fin_wallets where id=? for update",v.walletId());
+        if(!Boolean.TRUE.equals(wallet.get("active")))throw new IllegalArgumentException("Caja o banco inactivo");
+        // Re-check after wallet lock to make retries on the same wallet safe.
+        prior=db.queryForList("select * from fin_money_movements where external_key=?",key);
+        if(!prior.isEmpty())return prior.get(0);
+        String direction=required(v.direction(),"Tipo de movimiento",4).toUpperCase(Locale.ROOT);
+        if(!Set.of("IN","OUT").contains(direction))throw new IllegalArgumentException("Movimiento inválido");
+        BigDecimal amount=money(v.amount(),false);
+        String description=required(v.description(),"Concepto",350);
+        if(v.counterparty()!=null&&v.counterparty().length()>180)
+            throw new IllegalArgumentException("Referencia de tercero demasiado larga");
+        activeAccount(v.counterAccountId());
+        UUID cashAccount=(UUID)wallet.get("gl_account_id");
+        if(cashAccount.equals(v.counterAccountId()))
+            throw new IllegalArgumentException("La cuenta contrapartida debe ser diferente");
+        BigDecimal balance=db.queryForObject("""
+              select coalesce(sum(case when direction='IN' then amount else -amount end),0)
+              from fin_money_movements where wallet_id=?
+              """,BigDecimal.class,v.walletId());
+        if("OUT".equals(direction)&&balance.compareTo(amount)<0)
+            throw new IllegalArgumentException("Fondos insuficientes; no se permiten saldos negativos");
+        UUID movementId=UUID.randomUUID();
+        List<LineInput> lines="IN".equals(direction)
+            ? List.of(new LineInput(cashAccount,amount,BigDecimal.ZERO,description),
+                      new LineInput(v.counterAccountId(),BigDecimal.ZERO,amount,description))
+            : List.of(new LineInput(v.counterAccountId(),amount,BigDecimal.ZERO,description),
+                      new LineInput(cashAccount,BigDecimal.ZERO,amount,description));
+        UUID entryId=post(v.date(),description,lines,"TREASURY",movementId,actor);
+        Long seq=db.queryForObject("select nextval('fin_movement_number_seq')",Long.class);
+        db.update("""
+             insert into fin_money_movements(id,movement_number,wallet_id,entry_id,movement_date,direction,
+                                             amount,description,counterparty,external_key,created_by)
+             values(?,?,?,?,?,?,?,?,?,?,?)
+             """,movementId,"MOV-"+String.format(Locale.ROOT,"%07d",seq),v.walletId(),entryId,
+                  v.date(),direction,amount,description,v.counterparty(),key,actor);
+        audit.recordAs(actor,"REGISTER","TREASURY",movementId.toString(),description,true);
+        return db.queryForMap("select * from fin_money_movements where id=?",movementId);
+    }
+}
