@@ -251,10 +251,20 @@ class EnterpriseUiTests(unittest.TestCase):
         expect(page.locator('#erp-sidebar')).to_have_attribute('inert', '')
         page.get_by_role('button', name='Abrir menú', exact=True).click()
         expect(page.locator('#erp-sidebar')).not_to_have_attribute('inert', '')
+        # Visibility/focus can be true before the mobile slide-in has finished.
+        page.wait_for_function("""() => {
+            const menu = document.getElementById('erp-sidebar');
+            return menu.classList.contains('open') &&
+                   Math.abs(menu.getBoundingClientRect().x) < 0.5;
+        }""")
+        rectangle = page.locator('#erp-sidebar').bounding_box()
+        self.assertAlmostEqual(rectangle['x'], 0, delta=0.5)
+        self.assertAlmostEqual(rectangle['width'], 320, delta=1)
         expect(page.get_by_role('button', name='Cerrar menú', exact=True).first).to_be_focused()
         page.get_by_label('Buscar una sección').fill('kardex')
         page.get_by_label('Buscar una sección').press('Escape')
         expect(page.get_by_label('Buscar una sección')).to_have_value('')
+        self.assertAlmostEqual(page.locator('#erp-sidebar').bounding_box()['x'], 0, delta=0.5)
         self.no_horizontal_page_overflow(page)
         page.screenshot(path=str(EVIDENCE / 'menu-movil-qa.png'))
         page.get_by_role('button', name='Insumos, kardex y compras', exact=True).click()
@@ -267,23 +277,23 @@ class EnterpriseUiTests(unittest.TestCase):
         page.get_by_label('Buscar una sección').fill('usuarios')
         expect(page.get_by_text('0 secciones encontradas', exact=True)).to_be_visible()
         self.assertFalse(any(call['path'].startswith('/api/system/dashboard') for call in api.calls))
-        expect(page.get_by_role('button', name='＋ Orden de compra', exact=True)).to_have_count(0)
-        expect(page.get_by_role('button', name='＋ Solicitar insumos', exact=True)).to_have_count(0)
+        expect(page.get_by_role('button', name='+ Orden de compra', exact=True)).to_have_count(0)
+        expect(page.get_by_role('button', name='+ Solicitar insumos', exact=True)).to_have_count(0)
 
     def test_04_quick_item_preserves_request_fields(self):
         page, api = self.page(FakeApi(permissions=PURCHASING, empty_catalog=True))
-        page.get_by_role('button', name='＋ Solicitar insumos', exact=True).click()
+        page.get_by_role('button', name='+ Solicitar insumos', exact=True).click()
         modal = page.locator('.inventory-modal')
-        modal.get_by_label('Motivo de reposición *', exact=True).fill('PRUEBA FICTICIA QA: reposición de 25 kg')
+        modal.get_by_role('textbox', name='Motivo de reposición *', exact=True).fill('PRUEBA FICTICIA QA: reposición de 25 kg')
         # Implicit labels around selects can include the option text in the label.
         modal.get_by_label('Prioridad', exact=False).select_option('HIGH')
         modal.locator('.tablewrap input[type=number]').fill('25')
-        modal.get_by_role('button', name='＋ Nuevo', exact=True).click()
+        modal.get_by_role('button', name='+ Nuevo', exact=True).click()
         modal.get_by_label('Código *', exact=True).fill('QA-SAL-01')
         modal.get_by_label('Nombre del insumo *', exact=True).fill('Sal industrial · FICTICIO QA')
         modal.get_by_role('button', name='Guardar y seleccionar', exact=True).click()
         expect(modal.locator('.purchase-item-picker select')).to_have_value(ITEM_ID)
-        expect(modal.get_by_label('Motivo de reposición *', exact=True)).to_have_value('PRUEBA FICTICIA QA: reposición de 25 kg')
+        expect(modal.get_by_role('textbox', name='Motivo de reposición *', exact=True)).to_have_value('PRUEBA FICTICIA QA: reposición de 25 kg')
         expect(modal.get_by_label('Prioridad', exact=False)).to_have_value('HIGH')
         expect(modal.locator('.tablewrap input[type=number]')).to_have_value('25')
         page.screenshot(path=str(EVIDENCE / 'alta-insumo-solicitud-qa.png'))
@@ -296,7 +306,7 @@ class EnterpriseUiTests(unittest.TestCase):
 
     def test_05_quick_item_in_order_preserves_fields_and_zero_tax(self):
         page, api = self.page(FakeApi(permissions=PURCHASING, empty_catalog=True))
-        page.get_by_role('button', name='＋ Orden de compra', exact=True).click()
+        page.get_by_role('button', name='+ Orden de compra', exact=True).click()
         modal = page.locator('.inventory-modal')
         modal.get_by_label('Proveedor', exact=False).select_option(SUPPLIER_ID)
         modal.get_by_label('Fecha esperada', exact=True).fill('2026-12-20')
@@ -307,7 +317,7 @@ class EnterpriseUiTests(unittest.TestCase):
         line_inputs = modal.locator('.tablewrap tbody tr').first.locator('input')
         line_inputs.nth(0).fill('25')
         line_inputs.nth(2).fill('10')
-        modal.get_by_role('button', name='＋ Nuevo', exact=True).click()
+        modal.get_by_role('button', name='+ Nuevo', exact=True).click()
         modal.get_by_label('Código *', exact=True).fill('QA-SAL-01')
         modal.get_by_label('Nombre del insumo *', exact=True).fill('Sal industrial · FICTICIO QA')
         modal.get_by_role('button', name='Guardar y seleccionar', exact=True).click()
@@ -383,23 +393,23 @@ class EnterpriseUiTests(unittest.TestCase):
                 api.items = [{**sample, 'id': f'qa-item-{letter}', 'code': f'QA-{letter}',
                               'name': f'Insumo {letter} FICTICIO QA'} for letter in ['A', 'B', 'C']]
                 page, api = self.page(api)
-                button = '＋ Solicitar insumos' if kind == 'request' else '＋ Orden de compra'
+                button = '+ Solicitar insumos' if kind == 'request' else '+ Orden de compra'
                 submit = 'Crear solicitud en borrador' if kind == 'request' else 'Crear borrador de OC'
                 page.get_by_role('button', name=button, exact=True).click()
                 modal = page.locator('.inventory-modal')
                 if kind == 'request':
-                    modal.get_by_label('Motivo de reposición *', exact=True).fill('TRES FILAS FICTICIAS QA')
+                    modal.get_by_role('textbox', name='Motivo de reposición *', exact=True).fill('TRES FILAS FICTICIAS QA')
                 else:
                     modal.get_by_label('Proveedor', exact=False).select_option(SUPPLIER_ID)
-                modal.get_by_role('button', name='＋ Línea', exact=True).click()
-                modal.get_by_role('button', name='＋ Línea', exact=True).click()
+                modal.get_by_role('button', name='+ Línea', exact=True).click()
+                modal.get_by_role('button', name='+ Línea', exact=True).click()
                 rows = modal.locator('.tablewrap tbody tr')
                 for index, letter in enumerate(['A', 'B', 'C']):
                     rows.nth(index).locator('select').select_option(f'qa-item-{letter}')
                     rows.nth(index).locator('input[type=number]').first.fill(str([10, 25, 15][index]))
-                rows.nth(1).get_by_role('button', name='＋ Nuevo', exact=True).click()
+                rows.nth(1).get_by_role('button', name='+ Nuevo', exact=True).click()
                 expect(rows.nth(0).get_by_role('button', name='Quitar', exact=True)).to_be_disabled()
-                expect(modal.get_by_role('button', name='＋ Línea', exact=True)).to_be_disabled()
+                expect(modal.get_by_role('button', name='+ Línea', exact=True)).to_be_disabled()
                 expect(modal.get_by_role('button', name=submit, exact=True)).to_be_disabled()
                 expect(modal.get_by_role('button', name='Cancelar', exact=True).last).to_be_disabled()
                 expect(modal.get_by_role('button', name='Cerrar ventana', exact=True)).to_be_disabled()
