@@ -21,8 +21,9 @@ public class PilotController {
 
     private final JdbcTemplate jdbc;
     private final AuditService audit;
+    private final PilotReadinessService readiness;
 
-    public PilotController(JdbcTemplate jdbc, AuditService audit){this.jdbc=jdbc;this.audit=audit;}
+    public PilotController(JdbcTemplate jdbc, AuditService audit, PilotReadinessService readiness){this.jdbc=jdbc;this.audit=audit;this.readiness=readiness;}
 
     @GetMapping("/cycle")
     @PreAuthorize("hasAuthority('PILOT_READ') or hasAuthority('ROLE_ADMIN')")
@@ -36,7 +37,7 @@ public class PilotController {
         String name=text(body.getOrDefault("name",current.get("name")),180,true);
         String status=upper(body.getOrDefault("status",current.get("status"))); require(CYCLE_STATUSES,status,"Estado de piloto inválido");
         if(Set.of("READY","GO_LIVE","CLOSED").contains(status)&&!canValidate(auth))throw new IllegalArgumentException("Se requiere permiso PILOT_VALIDATE para declarar listo/cerrar el piloto");
-        if(Set.of("READY","GO_LIVE").contains(status)&&!readyForGoLive(id))throw new IllegalArgumentException("El piloto aún tiene puntos obligatorios o incidencias críticas/altas pendientes");
+        if(Set.of("READY","GO_LIVE").contains(status)&&!readiness.evaluateCycle(current).readyForGoLive())throw new IllegalArgumentException("El piloto requiere puntos obligatorios con responsable y evidencia, sin validaciones incompletas, puntos bloqueados ni incidencias críticas/altas pendientes");
         LocalDate planned=body.containsKey("plannedGoLive")?parseNullableDate(body.get("plannedGoLive")):asDate(current.get("planned_go_live"));
         String notes=text(body.containsKey("notes")?body.get("notes"):current.get("notes"),4000,false);
         OffsetDateTime started=current.get("started_at") instanceof OffsetDateTime x?x:null;
@@ -52,30 +53,7 @@ public class PilotController {
     @GetMapping("/summary")
     @PreAuthorize("hasAuthority('PILOT_READ') or hasAuthority('ROLE_ADMIN')")
     public Map<String,Object> summary(){
-        Map<String,Object> c=activeCycle(); UUID id=uuid(c.get("id"));
-        Map<String,Object> checks=one("""
-            select count(*) total,
-                   count(*) filter(where mandatory) mandatory_total,
-                   count(*) filter(where mandatory and status in ('PASSED','NOT_APPLICABLE')) mandatory_done,
-                   count(*) filter(where status='PASSED') passed,
-                   count(*) filter(where status='BLOCKED') blocked,
-                   count(*) filter(where status in ('PENDING','IN_PROGRESS')) pending
-              from pilot_checklist_items where cycle_id=?
-            """,id);
-        Map<String,Object> incidents=one("""
-            select count(*) total,
-                   count(*) filter(where status not in ('VERIFIED','CLOSED')) open_total,
-                   count(*) filter(where severity='CRITICAL' and status not in ('VERIFIED','CLOSED')) critical_open,
-                   count(*) filter(where severity='HIGH' and status not in ('VERIFIED','CLOSED')) high_open,
-                   count(*) filter(where status='RESOLVED') awaiting_verification
-              from pilot_incidents where cycle_id=?
-            """,id);
-        long mt=longVal(checks.get("mandatory_total")), md=longVal(checks.get("mandatory_done"));
-        long blockerInc=longVal(incidents.get("critical_open"))+longVal(incidents.get("high_open"));
-        long blocked=longVal(checks.get("blocked"));
-        int readiness=mt==0?0:(int)Math.round((md*100.0)/mt);
-        boolean ready=readiness==100&&blockerInc==0&&blocked==0;
-        Map<String,Object> out=new LinkedHashMap<>();out.put("cycle",c);out.put("checklist",checks);out.put("incidents",incidents);out.put("readinessPercent",readiness);out.put("readyForGoLive",ready);out.put("blockers",blockerInc+blocked);return out;
+        return readiness.evaluateActiveCycle().summary();
     }
 
     @GetMapping("/checklist")
@@ -85,7 +63,7 @@ public class PilotController {
         return jdbc.queryForList("""
             select id,sort_order,area,title,description,mandatory,status,responsible,evidence,validated_by,validated_at,updated_by,updated_at
               from pilot_checklist_items where cycle_id=? order by sort_order,area,title
-            """,id);
+            """,id).stream().map(this::withValidationState).toList();
     }
 
     @PatchMapping("/checklist/{id}")
@@ -97,12 +75,18 @@ public class PilotController {
         if(Set.of("PASSED","NOT_APPLICABLE").contains(status)&&!canValidate(auth))throw new IllegalArgumentException("Se requiere permiso PILOT_VALIDATE para validar este punto");
         String responsible=text(body.containsKey("responsible")?body.get("responsible"):cur.get("responsible"),160,false);
         String evidence=text(body.containsKey("evidence")?body.get("evidence"):cur.get("evidence"),5000,false);
+        if(PilotReadinessService.requiresValidationEvidence(status)){
+            if(responsible==null)throw new IllegalArgumentException("Indique el responsable para validar el punto o justificar que no aplica");
+            if(evidence==null)throw new IllegalArgumentException("NOT_APPLICABLE".equals(status)
+                    ?"Justifique por qué este punto no aplica antes de validarlo"
+                    :"Registre la evidencia de la prueba antes de validar el punto");
+        }
         String validatedBy=null;OffsetDateTime validatedAt=null;
         if(Set.of("PASSED","NOT_APPLICABLE").contains(status)){validatedBy=auth.getName();validatedAt=OffsetDateTime.now();}
         jdbc.update("update pilot_checklist_items set status=?,responsible=?,evidence=?,validated_by=?,validated_at=?,updated_by=?,updated_at=now() where id=?",
                 status,responsible,evidence,validatedBy,validatedAt,auth.getName(),id);
         audit.record("PILOT_CHECK_UPDATED","Piloto",id.toString(),status+" · "+cur.get("title"));
-        return oneRequired("select id,sort_order,area,title,description,mandatory,status,responsible,evidence,validated_by,validated_at,updated_by,updated_at from pilot_checklist_items where id=?",id);
+        return withValidationState(oneRequired("select id,sort_order,area,title,description,mandatory,status,responsible,evidence,validated_by,validated_at,updated_by,updated_at from pilot_checklist_items where id=?",id));
     }
 
     @GetMapping("/incidents")
@@ -160,29 +144,19 @@ public class PilotController {
     }
 
     private Map<String,Object> activeCycle(){
-        List<Map<String,Object>> rows=jdbc.queryForList("select * from pilot_cycles order by case when status='CLOSED' then 1 else 0 end, created_at desc limit 1");
-        if(rows.isEmpty())throw new IllegalStateException("No existe ciclo de piloto configurado");return rows.get(0);
+        return readiness.activeCycle();
     }
-    private Map<String,Object> one(String sql,Object...args){List<Map<String,Object>> r=jdbc.queryForList(sql,args);return r.isEmpty()?new LinkedHashMap<>():r.get(0);}
+    private Map<String,Object> withValidationState(Map<String,Object> item){
+        Map<String,Object> out=new LinkedHashMap<>(item);
+        out.put("validationComplete",PilotReadinessService.isValidatedCompletion(item));
+        return out;
+    }
     private Map<String,Object> oneRequired(String sql,Object...args){List<Map<String,Object>> r=jdbc.queryForList(sql,args);if(r.isEmpty())throw new NoSuchElementException("Registro no encontrado");return r.get(0);}
     private boolean canValidate(Authentication auth){return auth.getAuthorities().stream().anyMatch(a->Set.of("PILOT_VALIDATE","ROLE_ADMIN").contains(a.getAuthority()));}
     private static void require(Set<String> allowed,String value,String msg){if(!allowed.contains(value))throw new IllegalArgumentException(msg);}
     private static String upper(Object o){return o==null?"":String.valueOf(o).trim().toUpperCase(Locale.ROOT);}
     private static UUID uuid(Object o){return o instanceof UUID u?u:UUID.fromString(String.valueOf(o));}
-    private static long longVal(Object o){return o instanceof Number n?n.longValue():o==null?0:Long.parseLong(String.valueOf(o));}
     private static String text(Object o,int max,boolean required){String s=o==null?null:String.valueOf(o).trim();if(s!=null&&s.isEmpty())s=null;if(required&&s==null)throw new IllegalArgumentException("Complete los campos obligatorios");if(s!=null&&s.length()>max)throw new IllegalArgumentException("El texto supera "+max+" caracteres");return s;}
-    private boolean readyForGoLive(UUID cycle){
-        Map<String,Object> r=one("""
-            select count(*) filter(where mandatory and status not in ('PASSED','NOT_APPLICABLE')) pending_mandatory,
-                   count(*) filter(where status='BLOCKED') blocked
-              from pilot_checklist_items where cycle_id=?
-            """,cycle);
-        Map<String,Object> i=one("""
-            select count(*) filter(where severity in ('CRITICAL','HIGH') and status not in ('VERIFIED','CLOSED')) blockers
-              from pilot_incidents where cycle_id=?
-            """,cycle);
-        return longVal(r.get("pending_mandatory"))==0&&longVal(r.get("blocked"))==0&&longVal(i.get("blockers"))==0;
-    }
     private static LocalDate parseNullableDate(Object o){if(o==null||String.valueOf(o).isBlank())return null;return LocalDate.parse(String.valueOf(o));}
     private static LocalDate asDate(Object o){if(o==null)return null;if(o instanceof java.sql.Date d)return d.toLocalDate();if(o instanceof LocalDate d)return d;return LocalDate.parse(String.valueOf(o));}
 }
