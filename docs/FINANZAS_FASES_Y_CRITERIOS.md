@@ -17,8 +17,8 @@ La ampliación avanza por entregas operables, con pruebas, sin publicar accesos 
 | 1 | Plan de cuentas y períodos | Cuentas configurables, períodos abiertos/cerrados, autorizaciones, trazabilidad | Código inicial preparado |
 | 1 | Asientos y mayor | Diario, partida doble, importes PEN, sumas por cuenta, vínculo con origen y auditoría | Código inicial preparado; reversión y mayor aún pendientes |
 | 1 | Cajas y bancos | Cuentas de tesorería vinculadas a activo contable, movimientos internos con asiento, prevención de duplicados y saldos | Código inicial preparado; arqueo/conciliación pendientes |
-| 2 | Cuentas por cobrar | Documentos externos y saldos de clientes, cuotas, abonos parciales, aplicación y conciliación | Pendiente |
-| 2 | Cuentas por pagar | Comprobante de proveedor, OC, recepción física, créditos, adelantos y pagos parciales | Pendiente |
+| 2 | Cuentas por cobrar | Obligaciones internas, saldos y vencimientos de clientes, abonos parciales vinculados a tesorería | Primera implementación en PR #13; cuotas, conciliación completa y fiscalidad pendientes |
+| 2 | Cuentas por pagar | Obligaciones de proveedores, vínculos con OC y pagos parciales desde caja/banco | Primera implementación en PR #13; facturas de proveedor, impuestos y anticipos pendientes |
 | 2 | Tesorería avanzada | Transferencias, fondos a rendir, arqueo de caja, conciliación bancaria, diferencias de cambio | Pendiente |
 | 3 | Letras | Letras por cobrar/pagar, canje, vencimientos, renovación, cobranza y cancelación sin duplicar deudas | Pendiente |
 | 4 | Planillas | Trabajadores, remuneraciones, asistencia, incidencias, descuentos, beneficios, boletas de pago y asientos | Pendiente del régimen laboral y validación de cálculos |
@@ -64,3 +64,16 @@ tratamiento de detracciones y retenciones, obligaciones laborales, configuracion
 y tipo de emisión. Ninguno de estos datos se inventará en el sistema.
 
 **Implementación por fases:** esta rama es revisión de la Fase 1. No se fusionará ni desplegará hasta aprobar CI, migraciones, permisos y pruebas operativas con datos ficticios. La entrega anterior en Render se conserva.
+
+## Fase 2 — primer alcance CxC/CxP (PR #13)
+
+Migración V33 con auxiliares de obligaciones (AR/AP) y aplicaciones. Las obligaciones pueden registrarse como control interno, saldo de apertura o **comprobante externo informado manualmente**. La opción externa no emite comprobantes ni verifica su estado SUNAT; además, la deuda se registra como auxiliar sin generar automáticamente asiento de devengo. Requiere que el responsable contable reconcilie el auxiliar con mayor, documentos y asientos de apertura.
+
+- La relación con el cliente o proveedor es obligatoria; pedido/OC es opcional, pero se comprueba la propiedad si se vincula.
+- Los importes actuales son exclusivamente **PEN** y se conserva el total original. Los abonos parciales reducen el saldo, sin editar el documento histórico.
+- La aplicación de un cobro o pago genera un asiento de tesorería contra una cuenta de control seleccionada; la cuenta por cobrar debe ser activo, la por pagar pasivo.
+- El sistema rechaza pagos superiores al saldo y reintentos con la misma clave que cambian de importe, entidad, caja o fecha.
+- Todo cobro/pago se asocia a un movimiento de caja/banco y a una persona responsable. Se respetan períodos contables cerrados y disponibilidad de fondos.
+- No se incluyen créditos con cronograma de cuotas, registro automático de IGV/detracción/retención, facturación electrónica, intercambio de XML/CDR, conciliación bancaria ni anticipos; esas funciones necesitan sus propios modelos y pruebas.
+- Validación imprescindible: doble solicitud concurrente y situaciones de error de red, reversión de cobro/pago y compensación de notas de crédito. No utilizar todavía este auxiliar como contabilidad definitiva.
+
