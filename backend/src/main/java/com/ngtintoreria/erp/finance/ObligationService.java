@@ -191,7 +191,10 @@ public class ObligationService {
         if(remaining.signum()<=0)
             throw new IllegalArgumentException("La obligación ya está cancelada");
         UUID partnerId=(UUID)obligation.get("AR".equals(type)?"client_id":"supplier_id");
-        String partner=partyName(type,partnerId);
+        // Se permite cobrar/pagar obligaciones históricas aun si luego el tercero se inactivó.
+        String table="AR".equals(type)?"clients":"suppliers";
+        String partner=db.queryForObject("select name from "+table+" where id=?",
+                String.class,partnerId);
         String direction="AR".equals(type)?"IN":"OUT";
         String concept=("AR".equals(type)?"Cobro ":"Pago ")+obligation.get("reference_number")+
                 " / "+obligation.get("document_reference");
