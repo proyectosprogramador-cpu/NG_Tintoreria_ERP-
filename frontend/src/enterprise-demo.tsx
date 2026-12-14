@@ -1,8 +1,8 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {roadmapGroups,roadmapStatus,type RoadmapModule} from './module-roadmap';
 import {
-  activationChecklist,allDemoModules,demoCompanies,demoGroupFor,demoSettingsDefault,
-  laborOptions,pendingOptions,previewFor,taxOptions,type DemoCompany,type DemoSettings
+  activationChecklist,demoCompanies,demoSettingsDefault,
+  laborOptions,pendingOptions,previewFor,taxOptions,type DemoSettings
 } from './enterprise-demo-data';
 import './enterprise-demo.css';
 
@@ -13,7 +13,8 @@ type Props={
 };
 
 const PEN=(value:number)=>new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN',maximumFractionDigits:0}).format(value);
-const all=allDemoModules();
+const all=roadmapGroups.flatMap(group=>group.modules);
+const demoGroupFor=(moduleId:string)=>roadmapGroups.find(group=>group.modules.some(m=>m.id===moduleId));
 
 function DemoFlag(){
  return <span className="enterprise-demo-flag" aria-label="Demostración con datos ficticios">DEMO · DATOS FICTICIOS</span>;
