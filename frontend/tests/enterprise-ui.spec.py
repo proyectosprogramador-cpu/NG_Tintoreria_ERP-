@@ -181,6 +181,12 @@ class FakeApi:
         if path == f'/api/quality/inspections/{INSPECTION_ID}/submit' and method == 'POST':
             self.quality['header']['status'] = 'SUBMITTED'
             return 200, self.quality
+        # El usuario admin también activa el Copilot; estas llamadas permanecen
+        # interceptadas con respuestas ficticias sin servicios externos.
+        if path == '/api/copilot/capabilities':
+            return 200, {'llmEnabled': False, 'notificationsEnabled': False, 'proactiveEnabled': False}
+        if path in ['/api/copilot/alerts', '/api/copilot/alerts/due', '/api/copilot/reminders/due']:
+            return 200, []
         self.unknown.append((method, path))
         return 404, {'message': f'QA fixture missing: {method} {path}'}
 
@@ -279,6 +285,28 @@ class EnterpriseUiTests(unittest.TestCase):
         self.assertFalse(any(call['path'].startswith('/api/system/dashboard') for call in api.calls))
         expect(page.get_by_role('button', name='+ Orden de compra', exact=True)).to_have_count(0)
         expect(page.get_by_role('button', name='+ Solicitar insumos', exact=True)).to_have_count(0)
+
+    def test_03a_admin_sees_full_roadmap_without_fiscal_actions(self):
+        permissions = READ_PERMISSIONS + ['ROLE_ADMIN']
+        page, api = self.page(FakeApi(permissions=permissions))
+        page.get_by_role('button', name='Mapa completo del ERP', exact=True).click()
+        expect(page.get_by_role('heading', name='Una sola plataforma para toda la tintorería')).to_be_visible()
+        expect(page.get_by_role('heading', name='Módulos disponibles')).to_be_visible()
+        expect(page.get_by_role('heading', name='Finanzas y módulos próximos')).to_be_visible()
+        page.get_by_label('Buscar una sección').fill('factura')
+        button = page.locator('.roadmap-menu-disabled').filter(has_text='Facturas electrónicas')
+        expect(button).to_be_disabled()
+        page.get_by_label('Buscar una sección').fill('')
+        page.get_by_label('Buscar función').fill('factura')
+        expect(page.get_by_role('heading', name='Facturas electrónicas')).to_be_visible()
+        card = page.locator('.roadmap-module-card').filter(has_text='Facturas electrónicas')
+        card.get_by_role('button', name='Ver alcance previsto').click()
+        expect(card.get_by_role('button', name='Facturas electrónicas no disponible')).to_be_disabled()
+        page.get_by_label('Buscar función').fill('')
+        page.screenshot(path=str(EVIDENCE / 'mapa-modulos-qa.png'), full_page=True)
+        self.assertFalse(any(call['path'].startswith('/api/finance') for call in api.calls))
+        self.assertFalse(any('sunat' in call['path'].lower() for call in api.calls))
+        self.no_horizontal_page_overflow(page)
 
     def test_04_quick_item_preserves_request_fields(self):
         page, api = self.page(FakeApi(permissions=PURCHASING, empty_catalog=True))
