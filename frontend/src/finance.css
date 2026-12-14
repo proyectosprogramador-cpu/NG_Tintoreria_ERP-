@@ -68,3 +68,17 @@
 .fin-integrity-notes{border-top:1px solid #e2e8f0;padding-top:10px}
 .fin-integrity-notes p{margin:5px 0;line-height:1.55}
 @media(max-width:700px){.fin-reverse-form{grid-template-columns:1fr}.fin-reverse-form>label:nth-child(2),.fin-reverse-form .fin-check{grid-column:auto}.fin-reverse-form>button{justify-self:stretch}}
+
+
+.fin-compensated{display:flex;flex-direction:column;gap:4px;min-width:155px;max-width:260px}
+.fin-compensated b{font-weight:700;color:#166534;font-size:.83rem}
+.fin-compensated small{font-size:.74rem;line-height:1.4;color:#64748b;white-space:normal;overflow-wrap:anywhere}
+.fin-compensation-form{border:1px solid #e7c99b;border-radius:12px;background:#fffaf0;padding:16px;margin:12px 0 18px;display:grid;gap:13px}
+.fin-compensation-form h4{color:#794f13;font-size:1rem;margin:0 0 6px}
+.fin-compensation-form p{color:#71572e;font-size:.83rem;line-height:1.5;margin:0}
+.fin-compensation-form .fin-form{margin:0}
+.fin-compensation-form textarea{width:100%}
+.fin-compensation-form .fin-check{font-size:.82rem;line-height:1.5;flex-direction:row;align-items:flex-start;color:#71572e}
+.fin-compensation-actions{display:flex;justify-content:flex-end;gap:12px;align-items:center;flex-wrap:wrap}
+.fin-compensation-actions button{min-height:42px}
+@media(max-width:700px){.fin-compensation-actions{flex-direction:column}.fin-compensation-actions button{width:100%}}
