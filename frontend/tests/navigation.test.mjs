@@ -43,7 +43,7 @@ test('all active modules have unique routes and implementation-backed permission
   const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
   const allRoutes = routes(groups);
   assert.equal(new Set(allRoutes).size, allRoutes.length);
-  assert.equal(allRoutes.length, 34);
+  assert.equal(allRoutes.length, 36);
   for (const group of groups) for (const item of group.items) {
     assert.ok(item.permission.endsWith('_READ') || item.permission === 'ROLE_ADMIN');
     assert.ok(item.help.length > 30);
@@ -77,4 +77,15 @@ test('Receivable and payable access remains separate from unrelated roles', () =
  assert.deepEqual(routes(ap), ['finance-payables']);
  assert.equal(availableRoute(ar,'finance-payables'),false);
  assert.equal(availableRoute(ap,'finance-ledger'),false);
+});
+
+test('internal letters require their own permission together with the correct subsidiary', () => {
+  const ar=visibleNavigation(new Set(['LETTERS_READ','RECEIVABLES_READ']));
+  const ap=visibleNavigation(new Set(['LETTERS_READ','PAYABLES_READ']));
+  assert.deepEqual(routes(ar),['finance-receivables','finance-letters-ar']);
+  assert.deepEqual(routes(ap),['finance-payables','finance-letters-ap']);
+  assert.equal(availableRoute(visibleNavigation(new Set(['LETTERS_READ'])),'finance-letters-ar'),false);
+  assert.equal(availableRoute(visibleNavigation(new Set(['RECEIVABLES_READ'])),'finance-letters-ar'),false);
+  assert.equal(availableRoute(ar,'finance-letters-ap'),false);
+  assert.equal(availableRoute(visibleNavigation(new Set(['INVENTORY_READ'])),'finance-letters-ar'),false);
 });
