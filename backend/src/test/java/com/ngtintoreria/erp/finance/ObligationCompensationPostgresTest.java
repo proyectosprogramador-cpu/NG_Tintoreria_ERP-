@@ -91,7 +91,13 @@ class ObligationCompensationPostgresTest {
             wallet,day,new BigDecimal("15.00"),"comp-ar-pay-02"),"qa");
         Map<String,Object> before=obligations.detail("AR",id);
         assertEquals("PAID",before.get("payment_status"));
-        UUID allocation=(UUID)firstAllocation("AR",id).get("id");
+        // El orden de dos aplicaciones con la misma marca de tiempo no es determinista.
+        // Compensamos específicamente la aplicación de S/ 10, no la primera UUID.
+        @SuppressWarnings("unchecked") List<Map<String,Object>> registered=
+            (List<Map<String,Object>>)before.get("allocations");
+        UUID allocation=(UUID)registered.stream()
+            .filter(x->number(x.get("amount")).compareTo(new BigDecimal("10.00"))==0)
+            .findFirst().orElseThrow().get("id");
         Map<String,Object> after=compensation.compensate("AR",id,allocation,form("comp-ar-rev-01"),"qa");
         assertEquals("PARTIAL",after.get("payment_status"));
         assertEquals(0,number(after.get("outstanding")).compareTo(new BigDecimal("10.00")));
@@ -100,10 +106,16 @@ class ObligationCompensationPostgresTest {
         assertEquals(3,finance.movements().size());
         @SuppressWarnings("unchecked") List<Map<String,Object>> allocations=(List<Map<String,Object>>)after.get("allocations");
         assertEquals(2,allocations.size());
-        assertEquals("COMPENSATED",allocations.get(0).get("allocation_status"));
-        assertEquals("ACTIVE",allocations.get(1).get("allocation_status"));
-        assertNotNull(allocations.get(0).get("compensating_movement_number"));
-        assertEquals("SUSTENTO-QA-00001",allocations.get(0).get("evidence_reference"));
+        Map<String,Object> compensated=allocations.stream()
+            .filter(x->number(x.get("amount")).compareTo(new BigDecimal("10.00"))==0)
+            .findFirst().orElseThrow();
+        Map<String,Object> remaining=allocations.stream()
+            .filter(x->number(x.get("amount")).compareTo(new BigDecimal("15.00"))==0)
+            .findFirst().orElseThrow();
+        assertEquals("COMPENSATED",compensated.get("allocation_status"));
+        assertEquals("ACTIVE",remaining.get("allocation_status"));
+        assertNotNull(compensated.get("compensating_movement_number"));
+        assertEquals("SUSTENTO-QA-00001",compensated.get("evidence_reference"));
         assertEquals(1,db.queryForObject("select count(*) from fin_allocation_compensations",Integer.class));
         // Idempotencia: repetir no vuelve a mover dinero ni registrar contabilidad.
         Map<String,Object> retry=compensation.compensate("AR",id,allocation,form("comp-ar-rev-01"),"qa");
