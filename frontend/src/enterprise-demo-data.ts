@@ -1,4 +1,3 @@
-import {roadmapGroups, type RoadmapModule, type RoadmapGroup} from './module-roadmap.ts';
 
 export type DemoCompany={
   id:string;name:string;city:string;activity:string;
@@ -112,7 +111,7 @@ const fiscal:DemoPreview={
   {label:'DEMO-B001-000001',detail:'Boleta de venta',amount:'S/ 80.00',status:'No emitida'},
   {label:'DEMO-GRE-000001',detail:'Guía de remisión para traslado de rollos',amount:'Sin importe',status:'No emitida'},
  ],
- footnote:'Los números son falsos: no existen XML firmados, CDR ni comprobantes enviados a SUNAT.'
+ footnote:'No existen XML firmados, CDR ni comprobantes enviados a SUNAT. Son números de ejemplo.'
 };
 const operational:DemoPreview={
  description:'Ejemplos de órdenes y trazabilidad para una tintorería industrial.',
@@ -133,13 +132,6 @@ export function previewFor(moduleId:string):DemoPreview{
  if(['invoices','sales-receipts','credit-notes','debit-notes','transport-guides','tax-config','internal-tickets'].includes(moduleId))return fiscal;
  if(['accounting','receivables','payables','ledger-books','financial-statements'].includes(moduleId))return financial;
  return operational;
-}
-
-export function allDemoModules():readonly RoadmapModule[]{
- return roadmapGroups.flatMap(group=>group.modules);
-}
-export function demoGroupFor(moduleId:string):RoadmapGroup|undefined{
- return roadmapGroups.find(group=>group.modules.some(m=>m.id===moduleId));
 }
 
 export const activationChecklist=[
