@@ -25,7 +25,7 @@ public class FinanceLettersService {
     }
 
     public record CreateInput(UUID obligationId,LocalDate issueDate,LocalDate dueDate,
-                              BigDecimal principal,String notes){}
+                              BigDecimal principal,String notes,String requestKey){}
     public record CancelInput(String reason){}
     public record RenewInput(LocalDate issueDate,LocalDate dueDate,String reason){}
     public record PayInput(UUID walletId,LocalDate date,BigDecimal amount,String requestKey){}
@@ -125,12 +125,25 @@ public class FinanceLettersService {
         if(input==null||input.obligationId()==null||input.issueDate()==null||input.dueDate()==null)
             throw new IllegalArgumentException("Complete la obligación y las fechas de la letra");
         BigDecimal principal=positive(input.principal());
+        String requestKey=required(input.requestKey(),"Identificador de registro",1,80);
         if(input.dueDate().isBefore(input.issueDate()))
             throw new IllegalArgumentException("El vencimiento no puede preceder la fecha de registro");
         String notes=input.notes()==null||input.notes().isBlank()?null:input.notes().trim();
         if(notes!=null&&notes.length()>500)
             throw new IllegalArgumentException("Observaciones demasiado largas");
         Map<String,Object> debt=obligationLocked(kind,input.obligationId());
+        List<Map<String,Object>> existing=db.queryForList("select * from fin_letters where request_key=?",requestKey);
+        if(!existing.isEmpty()){
+            Map<String,Object> first=existing.get(0);
+            if(!kind.equals(first.get("side"))||
+                !input.obligationId().equals(first.get("obligation_id"))||
+                !input.issueDate().equals(date(first.get("issue_date")))||
+                !input.dueDate().equals(date(first.get("due_date")))||
+                principal.compareTo(asDecimal(first.get("principal")))!=0||
+                !Objects.equals(notes,first.get("notes")))
+                throw new IllegalArgumentException("La clave ya corresponde a otra letra");
+            return detail(kind,(UUID)first.get("id"));
+        }
         if(input.issueDate().isBefore(date(debt.get("issue_date"))))
             throw new IllegalArgumentException("La fecha de la letra no puede preceder al documento origen");
         BigDecimal remaining=asDecimal(debt.get("total")).subtract(asDecimal(debt.get("applied")));
@@ -138,21 +151,21 @@ public class FinanceLettersService {
         if(principal.compareTo(available)>0)
             throw new IllegalArgumentException("Principal mayor que el saldo libre de la obligación: "+available);
         UUID id=insert(kind,input.obligationId(),null,input.issueDate(),input.dueDate(),
-                       principal,notes,actor);
+                       principal,notes,requestKey,actor);
         audit.recordAs(actor,"REGISTER","FINANCE_LETTER",id.toString(),
                        "Letra interna por "+principal+" ligada a "+input.obligationId(),true);
         return detail(kind,id);
     }
     private UUID insert(String kind,UUID obligationId,UUID previous,LocalDate issued,
-                        LocalDate due,BigDecimal principal,String notes,String actor){
+                        LocalDate due,BigDecimal principal,String notes,String requestKey,String actor){
         Long n=db.queryForObject("select nextval('fin_letter_seq')",Long.class);
         String number=("AR".equals(kind)?"LC-":"LP-")+String.format(Locale.ROOT,"%07d",n);
         UUID id=UUID.randomUUID();
         db.update("""
-            insert into fin_letters(id,letter_number,side,obligation_id,previous_letter_id,
+            insert into fin_letters(id,letter_number,request_key,side,obligation_id,previous_letter_id,
                                     issue_date,due_date,principal,notes,created_by)
-            values(?,?,?,?,?,?,?,?,?,?)
-            """,id,number,kind,obligationId,previous,issued,due,principal,notes,actor);
+            values(?,?,?,?,?,?,?,?,?,?,?)
+            """,id,number,requestKey,kind,obligationId,previous,issued,due,principal,notes,actor);
         return id;
     }
 
@@ -196,6 +209,15 @@ public class FinanceLettersService {
         if(input.issueDate()==null||input.dueDate()==null)
             throw new IllegalArgumentException("Indique las nuevas fechas de la letra");
         Map<String,Object> current=letterLocked(kind,id);
+        if("RENEWED".equals(current.get("status"))){
+            List<Map<String,Object>> children=db.queryForList(
+                "select id,issue_date,due_date from fin_letters where previous_letter_id=?",id);
+            if(children.size()==1 && reason.equals(current.get("renew_reason"))
+               &&Objects.equals(String.valueOf(children.get(0).get("issue_date")),String.valueOf(input.issueDate()))
+               &&Objects.equals(String.valueOf(children.get(0).get("due_date")),String.valueOf(input.dueDate())))
+                return detail(kind,(UUID)children.get(0).get("id"));
+            throw new IllegalArgumentException("La letra ya fue renovada con datos diferentes");
+        }
         if(!"ACCEPTED".equals(current.get("status")))
             throw new IllegalArgumentException("Solo puede renovarse una letra aceptada");
         // Restricción deliberada: el canje de letras parcialmente cobradas
@@ -213,7 +235,7 @@ public class FinanceLettersService {
         String memo="Renovación de "+current.get("letter_number")+": "+reason;
         if(memo.length()>500)memo=memo.substring(0,500);
         UUID renewed=insert(kind,(UUID)current.get("obligation_id"),id,input.issueDate(),
-                            input.dueDate(),(BigDecimal)current.get("principal"),memo,actor);
+                            input.dueDate(),(BigDecimal)current.get("principal"),memo,"RENEW:"+id,actor);
         audit.recordAs(actor,"RENEW","FINANCE_LETTER",id.toString(),
                        "Nueva letra "+renewed+" · "+reason,true);
         return detail(kind,renewed);
