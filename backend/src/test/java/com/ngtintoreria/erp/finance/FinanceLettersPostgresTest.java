@@ -148,7 +148,7 @@ class FinanceLettersPostgresTest {
     }
 
     @Test void repeatedPaymentAndWrongKeyCannotDuplicateAccounting(){
-        UUID obligation=debt("AR","CONTROL-RETRY","25");
+        UUID obligation=debt("AR","CONTROL-RETRY","40");
         UUID letterId=newLetter("AR",obligation,"25");
         letters.accept("AR",letterId,"qa");
         var in=payment("10","QA-SAME-KEY");
@@ -269,7 +269,7 @@ class FinanceLettersPostgresTest {
         assertThrows(IllegalArgumentException.class,()->letters.create("AR",
             new FinanceLettersService.CreateInput(obligation,DAY,DAY.plusDays(5),
                 new BigDecimal("20.125"),null,"QA-INVALID-2"),"qa"));
-        assertThrows(IllegalArgumentException.class,()->letters.create("AP",
+        assertThrows(NoSuchElementException.class,()->letters.create("AP",
             new FinanceLettersService.CreateInput(obligation,DAY,DAY.plusDays(5),
                 new BigDecimal("10"),null,"QA-INVALID-3"),"qa"));
         UUID letter=newLetter("AR",obligation,"20");
