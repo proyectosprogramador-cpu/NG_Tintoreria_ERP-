@@ -9,7 +9,7 @@ const plusDays=(days:number)=>{const d=new Date(today()+'T12:00:00');d.setDate(d
 const PEN=(v:any)=>new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}).format(Number(v||0));
 const statuses:Record<string,string>={REGISTERED:'Registrada',ACCEPTED:'Aceptada',PARTIAL:'Pago parcial',
  PAID:'Pagada',CANCELLED:'Cancelada',RENEWED:'Renovada'};
-const initial=()=>({obligationId:'',issueDate:today(),dueDate:plusDays(30),principal:'',notes:''});
+const initial=()=>({obligationId:'',issueDate:today(),dueDate:plusDays(30),principal:'',notes:'',requestKey:crypto.randomUUID()});
 const payBlank=()=>({walletId:'',date:today(),amount:'',requestKey:crypto.randomUUID()});
 const renewBlank=()=>({issueDate:today(),dueDate:plusDays(30),reason:''});
 const validPositive=(raw:string)=>/^\d+(?:\.\d{1,2})?$/.test(raw)&&Number(raw)>0;
