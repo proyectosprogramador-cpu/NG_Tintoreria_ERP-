@@ -24,6 +24,7 @@ import {SystemHealthCenter} from './system-health';
 import {CopilotWidget} from './copilot';
 import {CommunicationsCenter} from './communications';
 import {ModuleCatalog} from './module-catalog';
+import {EnterpriseDemo} from './enterprise-demo';
 import {roadmapGroups,roadmapStatus,filterRoadmap} from './module-roadmap';
 import {invalidateCompanyBrand,removeCompanyLogo,uploadCompanyLogo,useCompanyBrand} from './branding';
 import {codeText,digitsOnly,emailText,personText,preventInvalidNumberKey,validDigits,validEmail,validPerson} from './input-validation';
@@ -46,6 +47,7 @@ const masterMeta:any={
 function App(){
  const [me,setMe]=useState<AnyObj|null>(null),[requestedRoute,setRoute]=useState('dashboard'),[error,setError]=useState(''),[mobile,setMobile]=useState(false);
  const [traceOrderId,setTraceOrderId]=useState<string|null>(null);
+ const [demoModule,setDemoModule]=useState('accounting');
  const [navQuery,setNavQuery]=useState('');
  const [expandedGroups,setExpandedGroups]=useState(()=>new Set(['overview','commercial']));
  const [compact,setCompact]=useState(()=>window.matchMedia('(max-width:1050px)').matches);
@@ -84,6 +86,10 @@ function App(){
   setRoute(next);setError('');setMobile(false);setNavQuery('');
   window.scrollTo({top:0,behavior:'auto'});
   window.requestAnimationFrame(()=>document.getElementById('module-content')?.focus({preventScroll:true}));
+ }
+ function openDemo(moduleId:string){
+  setDemoModule(moduleId);
+  navigate('enterprise-demo');
  }
  function toggleGroup(id:string){setExpandedGroups(previous=>{const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next})}
  function menuKeys(event:React.KeyboardEvent<HTMLElement>){
@@ -148,7 +154,8 @@ function App(){
     {activeItem&&<details className="module-help" key={route}><summary>Cómo usar esta sección</summary><p>{activeItem.help}</p></details>}
     {!route&&<div className="panel"><h2>Sin secciones asignadas</h2><p>Solicite al administrador que revise los permisos de su cuenta para acceder a las tareas de su área.</p></div>}
     {route==='dashboard'&&<ManagementDashboard canCosting={can('COSTING_READ')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
-    {route==='module-catalog'&&can('ROLE_ADMIN')&&<ModuleCatalog authorities={auths} onNavigate={navigate}/>}
+    {route==='module-catalog'&&can('ROLE_ADMIN')&&<ModuleCatalog authorities={auths} onNavigate={navigate} onOpenDemo={openDemo}/>}
+    {route==='enterprise-demo'&&can('ROLE_ADMIN')&&<EnterpriseDemo initialModule={demoModule} onReturnToCatalog={()=>navigate('module-catalog')}/>}
     {route==='quotes'&&<Quotations canWrite={can('QUOTES_WRITE')} canApprove={can('QUOTES_APPROVE')} canCreateOrder={can('ORDERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
     {route==='orders'&&<SalesOrders canWrite={can('ORDERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError} onTraceOrder={can('ORDERS_READ')?(id:string)=>navigate('order-traceability',id):undefined}/>}
     {route==='order-traceability'&&can('ORDERS_READ')&&<OrderTraceability initialOrderId={traceOrderId}/>}

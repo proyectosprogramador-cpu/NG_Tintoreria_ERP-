@@ -6,6 +6,7 @@ import './module-catalog.css';
 type Props={
   authorities:ReadonlySet<string>;
   onNavigate:(route:string)=>void;
+  onOpenDemo:(moduleId:string)=>void;
 };
 
 const STATUS_OPTIONS:readonly {value:'all'|RoadmapStatus;label:string}[]=[
@@ -15,7 +16,7 @@ const STATUS_OPTIONS:readonly {value:'all'|RoadmapStatus;label:string}[]=[
   {value:'fiscal',label:'Pendiente de SUNAT'},
 ];
 
-export function ModuleCatalog({authorities,onNavigate}:Props){
+export function ModuleCatalog({authorities,onNavigate,onOpenDemo}:Props){
   const [query,setQuery]=useState('');
   const [status,setStatus]=useState<'all'|RoadmapStatus>('all');
   const [expanded,setExpanded]=useState<string|null>(null);
@@ -65,7 +66,7 @@ export function ModuleCatalog({authorities,onNavigate}:Props){
     <section className="roadmap-section">
       <div className="roadmap-heading">
         <div><h3>Finanzas y módulos próximos</h3>
-          <p>Estas fichas muestran el avance del producto, <strong>no formularios conectados a la base de Render</strong>.</p>
+          <p>Estas fichas muestran el avance del producto. Puedes explorar su aspecto en una <strong>demo con datos ficticios</strong>, sin activar operaciones en Render.</p>
         </div>
       </div>
       <div className="roadmap-filters">
@@ -94,11 +95,17 @@ export function ModuleCatalog({authorities,onNavigate}:Props){
               </div>
               <h5>{module.title}</h5>
               <p>{module.summary}</p>
-              <button className="roadmap-details-button" type="button"
-                aria-expanded={open} aria-controls={'roadmap-detail-'+module.id}
-                onClick={()=>setExpanded(open?null:module.id)}>
-                {open?'Ocultar detalles':'Ver alcance previsto'}
-              </button>
+              <div className="roadmap-card-actions">
+                <button className="roadmap-demo-button" type="button"
+                  onClick={()=>onOpenDemo(module.id)} aria-label={'Explorar demo de '+module.title}>
+                  Explorar demo
+                </button>
+                <button className="roadmap-details-button" type="button"
+                  aria-expanded={open} aria-controls={'roadmap-detail-'+module.id}
+                  onClick={()=>setExpanded(open?null:module.id)}>
+                  {open?'Ocultar detalles':'Ver alcance previsto'}
+                </button>
+              </div>
               {open&&<div className="roadmap-details" id={'roadmap-detail-'+module.id}>
                 <p>{meta.explanation}</p>
                 <ul>{module.plannedFeatures.map(text=><li key={text}>{text}</li>)}</ul>
@@ -115,9 +122,9 @@ export function ModuleCatalog({authorities,onNavigate}:Props){
       {planned.length===0&&<div className="roadmap-empty">No hay funciones que coincidan con esos filtros.</div>}
     </section>
     <p className="roadmap-footer-note">
-      La versión web conserva los módulos operativos actuales. Las futuras funciones financieras
-      se probarán e integrarán por etapas; los comprobantes y guías electrónicos requerirán
-      la configuración y validación fiscal correspondiente antes de habilitarse.
+      La versión web conserva los módulos operativos actuales. La demo muestra datos de ejemplo,
+      pero no habilita funciones financieras ni crea empresas reales. Los comprobantes y guías electrónicos
+      requerirán configuración y validación fiscal; cada empresa necesitará sus datos aislados.
     </p>
   </div>;
 }
