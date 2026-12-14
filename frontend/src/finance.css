@@ -41,3 +41,11 @@
 .fin-page .fin-detail{margin-top:18px}
 .fin-page .fin-detail b{display:inline-block;margin:0 0 10px}
 @media(max-width:700px){.fin-filters{flex-direction:column;align-items:stretch}.fin-filters label{width:100%;min-width:0}.fin-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+.fin-treasury-operation .panelhead{align-items:flex-start}
+.fin-count-summary{min-height:66px;border:1px solid #e2e8f0;border-radius:9px;padding:9px 12px;display:flex;flex-direction:column;gap:5px;justify-content:center;background:#f8fafc}
+.fin-count-summary small{color:#64748b;font-weight:500}
+.fin-count-summary strong{color:#0f172a;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.fin-treasury-operation .tablewrap{margin-top:15px}
+.fin-treasury-operation .fin-form{margin-top:16px}

@@ -1,7 +1,8 @@
 import React,{useEffect,useState} from 'react';
 import './finance.css';
+import {TreasuryOperations} from './treasury-operations';
 
-type Props={area:'ledger'|'treasury';canWrite:boolean;canPost:boolean;canClose:boolean;onError:(s:string)=>void};
+type Props={area:'ledger'|'treasury';canWrite:boolean;canPost:boolean;canClose:boolean;canTransfer?:boolean;canCashCount?:boolean;onError:(s:string)=>void};
 type Row=Record<string,any>;
 const API='/api/finance';
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'});
@@ -24,7 +25,7 @@ const initialWallet=()=>({code:'',name:'',type:'CASH',glAccountId:'',bankName:''
 const initialMovement=()=>({walletId:'',date:today(),direction:'IN',amount:'',description:'',counterparty:'',counterAccountId:'',externalKey:crypto.randomUUID()});
 const maxTwoDecimals=(v:any)=>Number.isFinite(Number(v))&&Number(v)>=0&&/^\d+(?:\.\d{1,2})?$/.test(String(v));
 
-export function FinanceCenter({area,canWrite,canPost,canClose,onError}:Props){
+export function FinanceCenter({area,canWrite,canPost,canClose,canTransfer=false,canCashCount=false,onError}:Props){
  const [accounts,setAccounts]=useState<Row[]>([]),[periods,setPeriods]=useState<Row[]>([]),[entries,setEntries]=useState<Row[]>([]);
  const [balance,setBalance]=useState<Row[]>([]),[wallets,setWallets]=useState<Row[]>([]),[movements,setMovements]=useState<Row[]>([]);
  const [tab,setTab]=useState(area==='ledger'?'accounts':'wallets'),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -80,7 +81,7 @@ export function FinanceCenter({area,canWrite,canPost,canClose,onError}:Props){
    <div className="fin-notice">Registro financiero interno en PEN. <b>No emite facturas, guías ni comprobantes SUNAT.</b> El plan contable definitivo, la moneda USD y la integración fiscal se habilitarán tras revisión contable.</div>
    {message&&<div className={message.startsWith('Error:')?'fin-message error':'fin-message'} role="status">{message}</div>}
    <div className="tabs fin-tabs" role="tablist">
-   {(area==='ledger'?[['accounts','Plan de cuentas'],['periods','Períodos'],['entries','Asientos'],['balance','Balance de comprobación']]:[['wallets','Cajas y bancos'],['movements','Movimientos']]).map(([id,label])=>
+   {(area==='ledger'?[['accounts','Plan de cuentas'],['periods','Períodos'],['entries','Asientos'],['balance','Balance de comprobación']]:[['wallets','Cajas y bancos'],['movements','Movimientos'],['transfers','Traspasos internos'],['counts','Arqueos de caja']]).map(([id,label])=>
      <button key={id} type="button" role="tab" aria-selected={tab===id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}
    </div>
 
@@ -147,6 +148,10 @@ export function FinanceCenter({area,canWrite,canPost,canClose,onError}:Props){
     {wallets.length===0&&<p>No hay cajas o bancos configurados. Primero cree sus cuentas contables de activo.</p>}
    </section>}
 
+   {area==='treasury'&&tab==='transfers'&&<TreasuryOperations view="transfers" wallets={wallets}
+        canWrite={canTransfer&&canWrite&&canPost} onSaved={refresh} onError={onError}/>}
+   {area==='treasury'&&tab==='counts'&&<TreasuryOperations view="counts" wallets={wallets}
+        canWrite={canCashCount&&canWrite} onSaved={refresh} onError={onError}/>}
    {area==='treasury'&&tab==='movements'&&<section className="panel">
     <div className="panelhead"><h3>Ingresos y egresos</h3><p>Cada movimiento genera un asiento de partida doble y requiere un período abierto. No ejecuta transferencias bancarias reales.</p></div>
     {canWrite&&<form className="fin-form" onSubmit={e=>{e.preventDefault();void saveMovement()}}>
