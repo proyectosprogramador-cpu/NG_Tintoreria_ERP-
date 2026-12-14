@@ -2,9 +2,9 @@ name: Render cloud - validacion previa
 
 on:
   pull_request:
-    branches: [cloud-full, feature/finance-ar-ap-20261213]
-  push:
     branches: [cloud-full, feature/treasury-transfers-counts-20261213]
+  push:
+    branches: [cloud-full, feature/finance-reversal-reconciliation-20261213]
 
 permissions:
   contents: read
@@ -83,6 +83,7 @@ jobs:
           python frontend/tests/enterprise-ui.spec.py
           python frontend/tests/finance-obligations.spec.py
           python frontend/tests/treasury-operations.spec.py
+          python frontend/tests/finance-integrity.spec.py
       - name: Conservar evidencia visual de catálogo
         if: always()
         uses: actions/upload-artifact@v4

@@ -22,6 +22,7 @@ public class FinanceService {
     public record PeriodInput(Integer year,Integer month){}
     public record LineInput(UUID accountId,BigDecimal debit,BigDecimal credit,String detail){}
     public record JournalInput(LocalDate date,String description,List<LineInput> lines){}
+    public record ReversalInput(LocalDate date,String reason){}
     public record WalletInput(String code,String name,String type,UUID glAccountId,
                               String bankName,String accountLastFour){}
     public record MovementInput(UUID walletId,LocalDate date,String direction,BigDecimal amount,
@@ -49,6 +50,11 @@ public class FinanceService {
                 from fin_entry_lines l join fin_accounts a on a.id=l.account_id
                 where l.entry_id=? order by l.line_no
                 """,id));
+        List<Map<String,Object>> reverse=db.queryForList("""
+                select reversal_entry_id,reason,reversal_date,created_by
+                from fin_entry_reversals where original_entry_id=?
+                """,id);
+        result.put("reversal",reverse.isEmpty()?null:reverse.get(0));
         return result;
     }
     public List<Map<String,Object>> trialBalance(){
@@ -137,7 +143,9 @@ public class FinanceService {
         List<BigDecimal[]> amounts=new ArrayList<>();
         for(LineInput line:lines){
             if(line==null)throw new IllegalArgumentException("Línea contable inválida");
-            activeAccount(line.accountId());
+            // Historical manual accounts may be inactive at reversal time.
+            // Reversal uses exactly the existing original entry accounts.
+            if(!"REVERSAL".equals(source))activeAccount(line.accountId());
             BigDecimal debit=money(line.debit()==null?BigDecimal.ZERO:line.debit(),true);
             BigDecimal credit=money(line.credit()==null?BigDecimal.ZERO:line.credit(),true);
             if((debit.signum()>0)==(credit.signum()>0))
@@ -172,6 +180,57 @@ public class FinanceService {
         if(data==null)throw new IllegalArgumentException("Asiento inválido");
         UUID id=post(data.date(),data.description(),data.lines(),"MANUAL",null,actor);
         return entry(id);
+    }
+
+    /**
+     * Reversión mediante asiento nuevo, con Debe/Haber invertidos y fecha en
+     * un período abierto. Nunca revierte asientos automáticos de tesorería:
+     * hacerlo aisladamente dejaría los auxiliares de caja o banco inconsistentes.
+     */
+    @Transactional
+    public Map<String,Object> reverseManualEntry(UUID originalId,ReversalInput input,String actor){
+        if(input==null||input.date()==null)
+            throw new IllegalArgumentException("Indique la fecha del asiento de reversión");
+        String reason=required(input.reason(),"Motivo de reversión",500);
+        if(reason.length()<10)
+            throw new IllegalArgumentException("Explique el motivo con al menos diez caracteres");
+        List<Map<String,Object>> originals=db.queryForList(
+            "select id,entry_number,entry_date,source_type from fin_entries where id=? for update",originalId);
+        if(originals.isEmpty())throw new NoSuchElementException("Asiento original no encontrado");
+        Map<String,Object> original=originals.get(0);
+        if(!"MANUAL".equals(original.get("source_type")))
+            throw new IllegalArgumentException("Solo se puede revertir un asiento manual. Los movimientos de tesorería deben compensarse con su propio procedimiento.");
+        LocalDate originalDate=LocalDate.parse(String.valueOf(original.get("entry_date")));
+        if(input.date().isBefore(originalDate))
+            throw new IllegalArgumentException("La reversión no puede tener fecha anterior al asiento original");
+        Integer already=db.queryForObject(
+            "select count(*) from fin_entry_reversals where original_entry_id=?",Integer.class,originalId);
+        if(already!=null&&already>0)
+            throw new IllegalArgumentException("El asiento manual ya tiene una reversión registrada");
+        List<Map<String,Object>> lines=db.queryForList("""
+                select account_id,debit,credit,detail from fin_entry_lines
+                where entry_id=? order by line_no
+                """,originalId);
+        if(lines.size()<2)throw new IllegalArgumentException("El asiento original no tiene suficientes líneas");
+        List<LineInput> switched=new ArrayList<>();
+        for(Map<String,Object> row:lines){
+            switched.add(new LineInput((UUID)row.get("account_id"),
+                (BigDecimal)row.get("credit"),(BigDecimal)row.get("debit"),
+                row.get("detail")==null?null:String.valueOf(row.get("detail"))));
+        }
+        String label="Reversión "+original.get("entry_number")+" · "+reason;
+        if(label.length()>350)label=label.substring(0,350);
+        UUID newId=post(input.date(),label,switched,"REVERSAL",originalId,actor);
+        UUID reversalId=UUID.randomUUID();
+        db.update("""
+            insert into fin_entry_reversals(id,original_entry_id,reversal_entry_id,
+                reversal_date,reason,created_by)
+            values(?,?,?,?,?,?)
+            """,reversalId,originalId,newId,input.date(),reason,actor);
+        audit.recordAs(actor,"REVERSE","FINANCE_ENTRY",originalId.toString(),
+            "Reversión "+newId+" · "+reason,true);
+        return Map.of("originalEntryId",originalId,"reversalEntryId",newId,
+                      "reason",reason,"entry",entry(newId));
     }
 
     // Un movimiento interno entre dos cajas/bancos usa un solo asiento de partida doble.

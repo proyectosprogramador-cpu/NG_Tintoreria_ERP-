@@ -150,7 +150,7 @@ function App(){
     {activeItem&&<details className="module-help" key={route}><summary>Cómo usar esta sección</summary><p>{activeItem.help}</p></details>}
     {!route&&<div className="panel"><h2>Sin secciones asignadas</h2><p>Solicite al administrador que revise los permisos de su cuenta para acceder a las tareas de su área.</p></div>}
     {route==='dashboard'&&<ManagementDashboard canCosting={can('COSTING_READ')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
-    {route==='finance-ledger'&&<FinanceCenter area="ledger" canWrite={can('FINANCE_WRITE')} canPost={can('FINANCE_POST')} canClose={can('FINANCE_CLOSE')} onError={setError}/>}
+    {route==='finance-ledger'&&<FinanceCenter area="ledger" canWrite={can('FINANCE_WRITE')} canPost={can('FINANCE_POST')} canClose={can('FINANCE_CLOSE')} canReverse={can('FINANCE_REVERSE')} canReconcile={can('TREASURY_READ')&&can('RECEIVABLES_READ')&&can('PAYABLES_READ')} onError={setError}/>}
     {route==='finance-treasury'&&<FinanceCenter area="treasury" canWrite={can('TREASURY_WRITE')} canPost={can('FINANCE_POST')} canClose={false} canTransfer={can('TREASURY_TRANSFER')} canCashCount={can('TREASURY_CASH_COUNT')} onError={setError}/>}
     {route==='finance-receivables'&&<FinanceObligations side="AR" canWrite={can('RECEIVABLES_WRITE')} canSettle={can('RECEIVABLES_SETTLE')&&can('TREASURY_WRITE')&&can('FINANCE_POST')} onError={setError}/>}
     {route==='finance-payables'&&<FinanceObligations side="AP" canWrite={can('PAYABLES_WRITE')} canSettle={can('PAYABLES_SETTLE')&&can('TREASURY_WRITE')&&can('FINANCE_POST')} onError={setError}/>}
