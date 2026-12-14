@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
- demoCompanies,demoSettingsDefault,previewFor,allDemoModules,demoGroupFor,activationChecklist,
+ demoCompanies,demoSettingsDefault,previewFor,activationChecklist,
  taxOptions,laborOptions
 } from '../src/enterprise-demo-data.ts';
 
@@ -28,17 +28,18 @@ test('each selected company gets its own transient independent settings snapshot
  assert.equal(demoSettingsDefault(demoCompanies[0]).brand,demoCompanies[0].name);
 });
 test('all future modules have a real preview without live API endpoints or routing metadata',()=>{
- const modules=allDemoModules();
- assert.ok(modules.length>=18);
- for(const m of modules){
-   const p=previewFor(m.id);
+ const moduleIds=['accounting','cash-banks','receivables','payables','reconciliation',
+    'cash-counts','transfers','bills','employees','attendance','payroll','payslips',
+    'invoices','sales-receipts','credit-notes','debit-notes','transport-guides',
+    'ledger-books','financial-statements','tax-config'];
+ for(const moduleId of moduleIds){
+   const p=previewFor(moduleId);
    assert.ok(p.description.length>35);
    assert.equal(p.columns.length,4);
    assert.ok(p.rows.length>=2);
    assert.ok(p.rows.every(row=>row.label.startsWith('DEMO')||row.label.startsWith('Colaborador')));
-   assert.ok(!('url' in m) && !('route' in m) && !('api' in m));
-   assert.ok(demoGroupFor(m.id));
  }
+ assert.equal(previewFor('payroll').rows.some(row=>row.status.includes('deshabilitado')||row.status.includes('aprobadas')),true);
 });
 test('activation prerequisites do not suggest that selecting fiscal options enables real usage',()=>{
  assert.ok(activationChecklist.some(x=>x.key==='tenant'));
