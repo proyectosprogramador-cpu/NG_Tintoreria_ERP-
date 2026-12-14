@@ -1,8 +1,9 @@
 import React,{useEffect,useState} from 'react';
 import './finance.css';
 import {TreasuryOperations} from './treasury-operations';
+import {FinanceIntegrity} from './finance-integrity';
 
-type Props={area:'ledger'|'treasury';canWrite:boolean;canPost:boolean;canClose:boolean;canTransfer?:boolean;canCashCount?:boolean;onError:(s:string)=>void};
+type Props={area:'ledger'|'treasury';canWrite:boolean;canPost:boolean;canClose:boolean;canReverse?:boolean;canReconcile?:boolean;canTransfer?:boolean;canCashCount?:boolean;onError:(s:string)=>void};
 type Row=Record<string,any>;
 const API='/api/finance';
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'});
@@ -25,7 +26,7 @@ const initialWallet=()=>({code:'',name:'',type:'CASH',glAccountId:'',bankName:''
 const initialMovement=()=>({walletId:'',date:today(),direction:'IN',amount:'',description:'',counterparty:'',counterAccountId:'',externalKey:crypto.randomUUID()});
 const maxTwoDecimals=(v:any)=>Number.isFinite(Number(v))&&Number(v)>=0&&/^\d+(?:\.\d{1,2})?$/.test(String(v));
 
-export function FinanceCenter({area,canWrite,canPost,canClose,canTransfer=false,canCashCount=false,onError}:Props){
+export function FinanceCenter({area,canWrite,canPost,canClose,canReverse=false,canReconcile=false,canTransfer=false,canCashCount=false,onError}:Props){
  const [accounts,setAccounts]=useState<Row[]>([]),[periods,setPeriods]=useState<Row[]>([]),[entries,setEntries]=useState<Row[]>([]);
  const [balance,setBalance]=useState<Row[]>([]),[wallets,setWallets]=useState<Row[]>([]),[movements,setMovements]=useState<Row[]>([]);
  const [tab,setTab]=useState(area==='ledger'?'accounts':'wallets'),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -81,7 +82,7 @@ export function FinanceCenter({area,canWrite,canPost,canClose,canTransfer=false,
    <div className="fin-notice">Registro financiero interno en PEN. <b>No emite facturas, guías ni comprobantes SUNAT.</b> El plan contable definitivo, la moneda USD y la integración fiscal se habilitarán tras revisión contable.</div>
    {message&&<div className={message.startsWith('Error:')?'fin-message error':'fin-message'} role="status">{message}</div>}
    <div className="tabs fin-tabs" role="tablist">
-   {(area==='ledger'?[['accounts','Plan de cuentas'],['periods','Períodos'],['entries','Asientos'],['balance','Balance de comprobación']]:[['wallets','Cajas y bancos'],['movements','Movimientos'],['transfers','Traspasos internos'],['counts','Arqueos de caja']]).map(([id,label])=>
+   {(area==='ledger'?[['accounts','Plan de cuentas'],['periods','Períodos'],['entries','Asientos'],['balance','Balance de comprobación'],['reversals','Reversiones'],...(canReconcile?[['reconciliation','Conciliación']]:[])]:[['wallets','Cajas y bancos'],['movements','Movimientos'],['transfers','Traspasos internos'],['counts','Arqueos de caja']]).map(([id,label])=>
      <button key={id} type="button" role="tab" aria-selected={tab===id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}
    </div>
 
@@ -134,6 +135,10 @@ export function FinanceCenter({area,canWrite,canPost,canClose,canTransfer=false,
     <div className="tablewrap"><table><thead><tr><th>Cuenta</th><th>Debe</th><th>Haber</th><th>Saldo deudor (+) / acreedor (−)</th></tr></thead><tbody>{balance.map(a=><tr key={a.id}><td>{a.code} · {a.name}</td><td>{money(a.debit)}</td><td>{money(a.credit)}</td><td>{money(a.balance)}</td></tr>)}</tbody></table></div>
    </section>}
 
+   {area==='ledger'&&tab==='reversals'&&<FinanceIntegrity view="reversals" canReverse={canReverse&&canPost}
+          onSaved={refresh} onError={onError}/>}
+   {area==='ledger'&&tab==='reconciliation'&&canReconcile&&<FinanceIntegrity view="reconciliation"
+          canReverse={false} onSaved={refresh} onError={onError}/>}
    {area==='treasury'&&tab==='wallets'&&<section className="panel">
     <div className="panelhead"><h3>Cajas y cuentas bancarias</h3><p>El saldo proviene de movimientos registrados, no de información bancaria en línea.</p></div>
     {canWrite&&<form className="fin-form" onSubmit={e=>{e.preventDefault();void saveWallet()}}>
