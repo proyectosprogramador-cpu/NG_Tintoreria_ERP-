@@ -146,3 +146,22 @@ continuidad durante fallas, copias de seguridad y recuperación.
 
 **Estado:** código para revisión, base temporal PostgreSQL y pruebas.
 La BD activa de Render permanece en V31 hasta completar aceptación.
+
+
+## Fase 7 — Letras por Cobrar y por Pagar (PR #19)
+
+La migración **V38** introduce un auxiliar de **letras de control interno** vinculadas a una obligación preexistente (`fin_obligations`). No constituye ni emite automáticamente un título valor legal; los documentos o firmas reales y sus requisitos se gestionarán después, con verificación del responsable.
+
+- **No duplicar deuda:** cada letra enlaza un único documento CxC/CxP y no genera otra obligación ni asiento de devengo. La suma no aplicada de letras activas se reserva dentro del saldo original; los pagos directos solo pueden usar el importe no reservado.
+- **Alta idempotente:** la clave única de registro evita generar dos letras por un reintento. El principal total de letras registradas/aceptadas no puede superar el saldo disponible de la deuda original; una duplicación de clave con datos diferentes se rechaza.
+- **Estados:** registrada, aceptada administrativamente, pago parcial, pagada, cancelada o renovada. La aceptación es **interna**, no una aceptación legal automática del título por el deudor.
+- **Pagos:** exclusivamente sobre letras aceptadas y con fecha válida; cada abono reduce el saldo de la letra **y** el saldo de la obligación original mediante una sola aplicación CxC/CxP y un solo asiento de tesorería. Las claves idempotentes garantizan que repetir la solicitud no registre otro cobro/pago.
+- **Compensaciones:** cuando se compensa un cobro/pago de letra, el servicio registra el movimiento y asiento inversos y restaura tanto el saldo de la deuda como el de la letra, enlazando el sustento de corrección. La operación requiere confirmación de movimiento monetario inverso efectivamente realizado.
+- **Cancelación interna:** solo cuando la letra no tiene abonos. No anula comprobantes ni modifica saldos de la obligación; libera el importe reservado.
+- **Renovación simplificada:** únicamente letras aceptadas **sin abonos** y con vencimiento posterior. Marca el instrumento anterior como renovado y crea una nueva referencia al mismo documento y por el mismo principal, sin duplicar la reserva ni la deuda. Las letras parcialmente pagadas **no pueden renovarse** hasta incorporar un flujo formal de canje que conserve su historial y las correcciones monetarias.
+- **Permisos:** `LETTERS_READ`, `LETTERS_WRITE`, `LETTERS_SETTLE` se combinan con permisos de CxC o CxP, y los pagos además exigen `TREASURY_WRITE` y `FINANCE_POST`. La navegación requiere lectura de Letras y el auxiliar correspondiente.
+
+Pendiente: reglas y documentos de emisión/aceptación de títulos valores, impresión o generación documental formal, protestos, descuentos bancarios, endoso, canjes con abonos parciales, renovación legal, intereses/moras, monedas USD, reportes gerenciales y bancos externos. **No hay emisión SUNAT ni afectación de Render en esta etapa.**
+
+### Escenarios de pruebas
+Registro con deuda existente; reservas por importe; dos letras sobre un mismo documento; bloqueo de abonos directos que invaden letras; aceptación, abonos parciales y totales, idempotencia y rechazo de sobrepagos; cancelación y liberación de reserva; renovación sin abonos; compensación de letra con restauración de saldos y soporte de testigos; roles y vista React sobre API ficticia. Confirmar en CI PostgreSQL 16 aislado antes de fusionar.

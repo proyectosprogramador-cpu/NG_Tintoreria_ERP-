@@ -129,6 +129,33 @@ public class ObligationCompensationService {
             values(?,?,?,?,?,?,?,?,?,?)
             """,compensationId,allocationId,obligationId,movementId,input.date(),amount,
                reason,evidence,key,actor);
+        // Si el cobro/pago correspondía a una letra, reabrir también su saldo.
+        // No se permite compensar pagos históricos de una letra ya renovada:
+        // el canje necesita su propio procedimiento de cartera.
+        List<Map<String,Object>> letterPayment=db.queryForList("""
+            select p.id payment_id,p.letter_id,p.amount,p.compensation_id,l.status
+            from fin_letter_payments p join fin_letters l on l.id=p.letter_id
+            where p.allocation_id=?
+            for update of p,l
+            """,allocationId);
+        if(!letterPayment.isEmpty()){
+            Map<String,Object> linked=letterPayment.get(0);
+            if("RENEWED".equals(linked.get("status")))
+                throw new IllegalArgumentException(
+                    "No se puede compensar un pago de letra ya renovada; requiere revisión de cartera");
+            if(linked.get("compensation_id")!=null)
+                throw new IllegalArgumentException("Este pago de letra ya está compensado");
+            if(((BigDecimal)linked.get("amount")).compareTo(amount)!=0)
+                throw new IllegalArgumentException("El monto de la letra no coincide con la compensación");
+            int updatedLetter=db.update("""
+                update fin_letters set applied=applied-?
+                where id=? and applied>=?
+                """,amount,linked.get("letter_id"),amount);
+            if(updatedLetter!=1)
+                throw new IllegalArgumentException("No se pudo restaurar el saldo de la letra");
+            db.update("update fin_letter_payments set compensation_id=? where id=?",
+                compensationId,linked.get("payment_id"));
+        }
         int updated=db.update("""
               update fin_obligations set applied=applied-?
               where id=? and applied>=?

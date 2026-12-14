@@ -55,8 +55,8 @@ export const roadmapGroups: readonly RoadmapGroup[] = [
         plannedFeatures:['Saldo esperado y efectivo contado','Diferencias y observaciones','Sin ajustes automáticos']},
       {id:'reconciliation',title:'Conciliación bancaria',status:'planned',summary:'Conciliación de extractos con movimientos del ERP.',
         plannedFeatures:['Importación de movimientos bancarios','Propuestas de conciliación','Aprobación de diferencias']},
-      {id:'bills',title:'Letras por cobrar y pagar',status:'planned',summary:'Canjes, vencimientos, renovaciones y cancelaciones.',
-        plannedFeatures:['Emisión y aceptación documental','Vencimientos y renovaciones','Vinculación con deuda original']},
+      {id:'bills',title:'Letras: emisión legal y canjes avanzados',status:'planned',summary:'Formalización legal de títulos valores, renovaciones con abonos parciales, endosos y descuentos.',
+        plannedFeatures:['Emisión y aceptación legal del instrumento','Canje y renovación con pagos parciales','Endosos, descuentos y protestos cuando corresponda']},
     ],
   },
   {
