@@ -75,7 +75,7 @@ class FinanceLettersPostgresTest {
     }
     private UUID newLetter(String side,UUID obligation,String principal){
         return (UUID)letters.create(side,new FinanceLettersService.CreateInput(
-            obligation,DAY,DAY.plusDays(30),new BigDecimal(principal),"Letra interna de prueba"),"qa").get("id");
+            obligation,DAY,DAY.plusDays(30),new BigDecimal(principal),"Letra interna de prueba","QA-CREATE-"+UUID.randomUUID()),"qa").get("id");
     }
     private FinanceLettersService.PayInput payment(String amount,String key){
         return new FinanceLettersService.PayInput(cashWallet,DAY,new BigDecimal(amount),key);
@@ -83,6 +83,23 @@ class FinanceLettersPostgresTest {
     private BigDecimal balance(){
         return num(finance.wallets().get(0).get("balance"));
     }
+    @Test void repeatedRegistrationWithSameKeyReturnsSameLetterWithoutReservingMoreDebt(){
+        UUID obligation=debt("AR","CONTROL-IDEMP-LETTER","50");
+        var input=new FinanceLettersService.CreateInput(obligation,DAY,DAY.plusDays(30),
+            new BigDecimal("20"),"Registro interno","QA-CREATE-IDEMP");
+        var original=letters.create("AR",input,"qa");
+        var again=letters.create("AR",input,"qa");
+        assertEquals(original.get("id"),again.get("id"));
+        assertEquals(1,letters.list("AR").size());
+        assertThrows(IllegalArgumentException.class,()->letters.create("AR",
+            new FinanceLettersService.CreateInput(obligation,DAY,DAY.plusDays(30),
+                new BigDecimal("21"),"Registro interno","QA-CREATE-IDEMP"),"qa"));
+        UUID second=newLetter("AR",obligation,"30");
+        assertNotNull(second);
+        assertThrows(IllegalArgumentException.class,()->newLetter("AR",obligation,"1"));
+        assertEquals(0,finance.entries().size());
+    }
+
     @Test void letterReservesExistingReceivableAndPaymentUsesOnlyOneTreasuryEntry(){
         UUID obligation=debt("AR","CONTROL-CXC-001","25");
         UUID letterId=newLetter("AR",obligation,"25");
@@ -248,13 +265,13 @@ class FinanceLettersPostgresTest {
         UUID obligation=debt("AR","CONTROL-INVALID-LETTER","20");
         assertThrows(IllegalArgumentException.class,()->letters.create("AR",
             new FinanceLettersService.CreateInput(obligation,DAY,DAY.minusDays(1),
-                new BigDecimal("10"),null),"qa"));
+                new BigDecimal("10"),null,"QA-INVALID-1"),"qa"));
         assertThrows(IllegalArgumentException.class,()->letters.create("AR",
             new FinanceLettersService.CreateInput(obligation,DAY,DAY.plusDays(5),
-                new BigDecimal("20.125"),null),"qa"));
+                new BigDecimal("20.125"),null,"QA-INVALID-2"),"qa"));
         assertThrows(IllegalArgumentException.class,()->letters.create("AP",
             new FinanceLettersService.CreateInput(obligation,DAY,DAY.plusDays(5),
-                new BigDecimal("10"),null),"qa"));
+                new BigDecimal("10"),null,"QA-INVALID-3"),"qa"));
         UUID letter=newLetter("AR",obligation,"20");
         letters.accept("AR",letter,"qa");
         assertThrows(IllegalArgumentException.class,()->letters.pay("AR",letter,
