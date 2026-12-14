@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [cloud-full]
   push:
-    branches: [cloud-full, feature/finance-ar-ap-20261213]
+    branches: [cloud-full]
 
 permissions:
   contents: read
@@ -63,9 +63,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Instalar Playwright para CxC con datos ficticios
+      - name: Instalar Playwright para validar el catálogo con datos ficticios
         run: python -m pip install playwright==1.62.0
-      - name: Verificar alta y cobro parcial en navegador
+      - name: Verificar catálogo bloqueado y funciones operativas en navegador
         shell: bash
         run: |
           if command -v google-chrome >/dev/null; then
@@ -73,11 +73,19 @@ jobs:
           else
             python -m playwright install --with-deps chromium
           fi
-          npm --prefix frontend run dev -- --host 127.0.0.1 --port 5174 > "$RUNNER_TEMP/erp-finance-vite.log" 2>&1 &
+          npm --prefix frontend run dev -- --host 127.0.0.1 --port 5174 > "$RUNNER_TEMP/ng-roadmap-vite.log" 2>&1 &
           erp_vite_pid=$!
           trap 'kill "$erp_vite_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 40); do
             if curl --silent --fail http://127.0.0.1:5174 >/dev/null; then break; fi
             sleep 0.5
           done
+          python frontend/tests/enterprise-ui.spec.py
           python frontend/tests/finance-obligations.spec.py
+      - name: Conservar evidencia visual de catálogo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: roadmap-enterprise-ui
+          path: docs/evidencias/mapa-modulos-qa.png
+          if-no-files-found: ignore
