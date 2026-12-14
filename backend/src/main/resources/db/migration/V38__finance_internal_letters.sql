@@ -6,6 +6,7 @@ CREATE SEQUENCE fin_letter_seq START WITH 1;
 CREATE TABLE fin_letters (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   letter_number varchar(40) NOT NULL UNIQUE,
+  request_key varchar(80) NOT NULL UNIQUE,
   side varchar(2) NOT NULL CHECK (side IN ('AR','AP')),
   obligation_id uuid NOT NULL REFERENCES fin_obligations(id) ON DELETE RESTRICT,
   previous_letter_id uuid UNIQUE REFERENCES fin_letters(id) ON DELETE RESTRICT,
