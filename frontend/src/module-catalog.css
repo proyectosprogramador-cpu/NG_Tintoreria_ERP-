@@ -51,3 +51,7 @@
 .roadmap-menu-disabled:disabled{opacity:.73}
 @media(max-width:720px){.roadmap-hero{padding:20px;flex-direction:column;align-items:flex-start}.roadmap-env{white-space:normal}.roadmap-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.roadmap-stats>div:last-child{grid-column:1/-1}.roadmap-section{padding:16px}.roadmap-pending-grid{grid-template-columns:1fr}}
 @media print{.roadmap-hero{background:#fff;color:#111827}.roadmap-hero p{color:#334155}.roadmap-details-button,.roadmap-available-items button{display:none}}
+
+.roadmap-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:7px 0}
+.roadmap-demo-button{background:#e8f5f2;border:1px solid #b5dcd3;border-radius:8px;padding:8px 10px;font-weight:750;font-size:.8rem;color:#17675a}
+.roadmap-demo-button:hover{background:#d5ebe5;border-color:#83b6a9}
