@@ -2,9 +2,9 @@ name: Render cloud - validacion previa
 
 on:
   pull_request:
-    branches: [cloud-full]
+    branches: [cloud-full, feature/finance-foundation-20261213]
   push:
-    branches: [cloud-full]
+    branches: [cloud-full, feature/finance-ar-ap-20261213]
 
 permissions:
   contents: read
