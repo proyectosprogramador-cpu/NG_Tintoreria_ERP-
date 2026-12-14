@@ -2,9 +2,9 @@ name: Render cloud - validacion previa
 
 on:
   pull_request:
-    branches: [cloud-full, feature/finance-reversal-reconciliation-20261213]
+    branches: [cloud-full, feature/treasury-transfers-counts-20261213]
   push:
-    branches: [cloud-full]
+    branches: [cloud-full, feature/finance-reversal-reconciliation-20261213]
 
 permissions:
   contents: read
