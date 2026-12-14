@@ -52,13 +52,12 @@ test('all active modules have unique routes and implementation-backed permission
 });
 
 
-test('the complete ERP catalog is restricted to admins and does not expose pending modules as active routes', () => {
+test('the complete ERP catalog is admin-only while unbuilt modules remain blocked', () => {
   const admin = visibleNavigation(new Set(['ROLE_ADMIN']));
   const warehouse = visibleNavigation(new Set(['INVENTORY_READ']));
   assert.equal(availableRoute(admin, 'module-catalog'), true);
   assert.equal(availableRoute(warehouse, 'module-catalog'), false);
-  for (const planned of ['finance-ledger', 'finance-treasury', 'finance-receivables',
-                         'finance-payables', 'sunat-invoices', 'payroll', 'letters']) {
+  for (const planned of ['finance-receivables', 'finance-payables', 'sunat-invoices', 'payroll', 'letters']) {
     assert.equal(availableRoute(admin, planned), false, planned+' must remain inaccessible');
   }
 });
