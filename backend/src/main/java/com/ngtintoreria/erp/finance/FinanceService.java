@@ -311,6 +311,13 @@ public class FinanceService {
         if(!prior.isEmpty())return verifiedRepeat(prior.get(0),v);
         Map<String,Object> wallet=db.queryForMap("select * from fin_wallets where id=? for update",v.walletId());
         if(!Boolean.TRUE.equals(wallet.get("active")))throw new IllegalArgumentException("Caja o banco inactivo");
+        if("CASH".equals(wallet.get("wallet_type"))){
+            LocalDate lastClosed=db.query(
+               "select max(closing_date) from fin_cash_daily_closures where wallet_id=?",
+               rs->rs.next()?rs.getObject(1,LocalDate.class):null,v.walletId());
+            if(lastClosed!=null && v.date()!=null && !v.date().isAfter(lastClosed))
+                throw new IllegalArgumentException("La caja tiene cierre diario hasta "+lastClosed+"; no se permiten registros retroactivos");
+        }
         // Re-check after wallet lock to make retries on the same wallet safe.
         prior=db.queryForList("select * from fin_money_movements where external_key=?",key);
         if(!prior.isEmpty())return verifiedRepeat(prior.get(0),v);
