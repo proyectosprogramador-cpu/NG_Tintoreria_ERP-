@@ -43,7 +43,7 @@ test('all active modules have unique routes and implementation-backed permission
   const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
   const allRoutes = routes(groups);
   assert.equal(new Set(allRoutes).size, allRoutes.length);
-  assert.equal(allRoutes.length, 30);
+  assert.equal(allRoutes.length, 31);
   for (const group of groups) for (const item of group.items) {
     assert.ok(item.permission.endsWith('_READ') || item.permission === 'ROLE_ADMIN');
     assert.ok(item.help.length > 30);
@@ -61,4 +61,16 @@ test('the complete ERP catalog is restricted to admins and does not expose pendi
                          'finance-payables', 'sunat-invoices', 'payroll', 'letters']) {
     assert.equal(availableRoute(admin, planned), false, planned+' must remain inaccessible');
   }
+});
+
+
+test('demo empresarial is admin-only while future finance and fiscal APIs remain without routes', () => {
+ const admin=visibleNavigation(new Set(['ROLE_ADMIN']));
+ const inventory=visibleNavigation(new Set(['INVENTORY_READ']));
+ assert.equal(availableRoute(admin, 'enterprise-demo'),true);
+ assert.equal(availableRoute(inventory,'enterprise-demo'),false);
+ assert.equal(routes(searchNavigation(admin,'demostracion')).includes('enterprise-demo'),true);
+ for(const pending of ['finance-ledger','finance-treasury','finance-receivables','finance-payables','invoices','payroll','letters']){
+   assert.equal(availableRoute(admin,pending),false,'pending route must stay blocked: '+pending);
+ }
 });
