@@ -1,4 +1,4 @@
-import {roadmapGroups, type RoadmapModule, type RoadmapGroup} from './module-roadmap';
+import {roadmapGroups, type RoadmapModule, type RoadmapGroup} from './module-roadmap.ts';
 
 export type DemoCompany={
   id:string;name:string;city:string;activity:string;
