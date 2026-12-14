@@ -99,3 +99,50 @@ Pruebas obligatorias con PostgreSQL y datos ficticios: CxC con dos cobros y comp
 
 Pendientes antes del Go-Live financiero: revisión de estados y auxiliares con el contador, autorización por roles reales, conciliación con pruebas de dinero efectivamente devuelto/recuperado, transacciones concurrentes en distintas sesiones, validez de sustentos, reversión de transferencias entre bancos, conciliación bancaria real y recuperación de backups. Mantener el PR en borrador y la versión financiera sin desplegar en Render hasta su aceptación.
 
+
+## Fase 6 — Extractos bancarios y cierre diario de caja (PR #18)
+
+La migración **V37** incorpora extractos cargados con una plantilla CSV controlada
+(`fecha;referencia;concepto;tipo;importe`), conciliación uno a uno entre línea bancaria
+y movimiento interno del ERP, y cierre diario de caja con diferencias documentadas.
+Esta fase **no conecta con entidades bancarias ni SUNAT**.
+
+### Conciliación bancaria interna
+- Solo bancos activos en PEN; el usuario debe adaptar los datos del banco a la plantilla
+  indicada. La aplicación no interpreta archivos nativos ni descarga extractos automáticamente.
+- Se exige que las líneas de ingreso y egreso expliquen exactamente el saldo final
+  del extracto, incluyendo el saldo inicial. No se permite una referencia duplicada
+  dentro del extracto.
+- Cada línea bancaria puede relacionarse con **un solo movimiento interno**
+  del mismo banco, importe y sentido, con diferencia máxima de 31 días.
+  Un movimiento del ERP no puede conciliarse contra varias líneas o extractos.
+- El extracto solo se puede marcar *conciliado* cuando todas sus líneas están vinculadas.
+  Una vez confirmado no se editan sus asociaciones mediante la API.
+- El proceso no crea asientos, no importa automáticamente saldos al ERP y no
+  representa una confirmación del banco; verifica correspondencia documental.
+- Un saldo de apertura incorrecto o movimiento bancario faltante debe investigarse,
+  no compensarse automáticamente.
+- Permisos segregados `BANK_STATEMENTS_READ` y `BANK_STATEMENTS_WRITE`.
+
+### Cierre diario de caja
+- Solo cajas activas en PEN; es obligatorio confirmar el conteo físico.
+- El servidor calcula el saldo por los movimientos de la caja con fecha de operación
+  **igual o anterior a la fecha del cierre**, y conserva el valor contado y la diferencia.
+  No se modifica el saldo para ocultar diferencias; una diferencia requiere explicación.
+- Los cierres son únicos por caja/fecha y la clave de operación impide duplicarlos.
+- Para conservar la secuencia, no se puede registrar un cierre retroactivo
+  cuando ya existen movimientos posteriores ni cerrar un día anterior al último cierre.
+- Después del cierre, movimientos directos, aplicaciones CxC/CxP, compensaciones
+  y traspasos internos que afecten esa caja en fecha cerrada se rechazan.
+- Las operaciones bancarias (no caja) continúan sujetas al período contable.
+- Permisos segregados `CASH_CLOSURE_READ` y `CASH_CLOSURE_WRITE`.
+
+**Limitaciones:** no incluye conciliación bancaria automática con bancos,
+integración de cuentas en USD, ajuste contable automático de diferencias,
+asientos de devengo fiscal, SUNAT ni reabrir caja cerrada.
+Los cierres con diferencias deben ser investigados y autorizados antes de
+registrar asientos correctivos. Deben probarse operaciones concurrentes,
+continuidad durante fallas, copias de seguridad y recuperación.
+
+**Estado:** código para revisión, base temporal PostgreSQL y pruebas.
+La BD activa de Render permanece en V31 hasta completar aceptación.
