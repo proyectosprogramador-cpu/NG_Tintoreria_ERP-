@@ -210,9 +210,10 @@ public class FinanceLettersService {
             update fin_letters set status='RENEWED',renew_reason=?,renewed_by=?,renewed_at=now()
             where id=?
             """,reason,actor,id);
+        String memo="Renovación de "+current.get("letter_number")+": "+reason;
+        if(memo.length()>500)memo=memo.substring(0,500);
         UUID renewed=insert(kind,(UUID)current.get("obligation_id"),id,input.issueDate(),
-                            input.dueDate(),(BigDecimal)current.get("principal"),
-                            "Renovación de "+current.get("letter_number")+": "+reason,actor);
+                            input.dueDate(),(BigDecimal)current.get("principal"),memo,actor);
         audit.recordAs(actor,"RENEW","FINANCE_LETTER",id.toString(),
                        "Nueva letra "+renewed+" · "+reason,true);
         return detail(kind,renewed);
@@ -242,6 +243,8 @@ public class FinanceLettersService {
         }
         if(!"ACCEPTED".equals(letter.get("status")))
             throw new IllegalArgumentException("La letra debe estar aceptada y no renovada/cancelada");
+        if(input.date().isBefore(date(letter.get("issue_date"))))
+            throw new IllegalArgumentException("El pago no puede tener fecha anterior a la letra");
         if(amount.compareTo(asDecimal(letter.get("principal")).subtract(asDecimal(letter.get("applied"))))>0)
             throw new IllegalArgumentException("El abono supera el saldo pendiente de la letra");
         Map<String,Object> debt=obligationLocked(kind,(UUID)letter.get("obligation_id"));
