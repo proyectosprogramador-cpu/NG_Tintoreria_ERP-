@@ -176,6 +176,16 @@ public class ObligationService {
 
     @Transactional
     public Map<String,Object> settle(String type,UUID obligationId,SettleInput data,String actor){
+        return settleInternal(type,obligationId,data,actor,false);
+    }
+
+    /** Called only by FinanceLettersService, inside the same DB transaction. */
+    Map<String,Object> settleFromLetter(String type,UUID obligationId,SettleInput data,String actor){
+        return settleInternal(type,obligationId,data,actor,true);
+    }
+
+    private Map<String,Object> settleInternal(String type,UUID obligationId,SettleInput data,
+                                               String actor,boolean fromLetter){
         side(type);
         if(data==null||data.walletId()==null||data.date()==null)
             throw new IllegalArgumentException("Indique caja o banco y fecha");
@@ -197,6 +207,20 @@ public class ObligationService {
             throw new IllegalArgumentException("El cobro o pago supera el saldo pendiente");
         if(remaining.signum()<=0)
             throw new IllegalArgumentException("La obligación ya está cancelada");
+        // Amounts committed to active letters must not also be settled as a
+        // normal account payment. A letter payment uses settleFromLetter after
+        // checking its individual unpaid principal under the obligation lock.
+        if(!fromLetter){
+            BigDecimal reserved=db.queryForObject("""
+                select coalesce(sum(principal-applied),0)
+                from fin_letters
+                where obligation_id=? and status in ('REGISTERED','ACCEPTED')
+                """,BigDecimal.class,obligationId);
+            BigDecimal free=remaining.subtract(reserved);
+            if(amount.compareTo(free)>0)
+                throw new IllegalArgumentException(
+                    "El monto disponible sin letras es "+free+"; registre el pago desde la letra correspondiente");
+        }
         UUID partnerId=(UUID)obligation.get("AR".equals(type)?"client_id":"supplier_id");
         // Se permite cobrar/pagar obligaciones históricas aun si luego el tercero se inactivó.
         String table="AR".equals(type)?"clients":"suppliers";
