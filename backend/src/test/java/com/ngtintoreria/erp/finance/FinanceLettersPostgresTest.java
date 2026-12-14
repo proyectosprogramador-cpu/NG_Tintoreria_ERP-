@@ -172,11 +172,11 @@ class FinanceLettersPostgresTest {
         assertEquals("CANCELLED",letters.cancel("AP",replacement,
             new FinanceLettersService.CancelInput("Operación anulada administrativamente"),"qa").get("status"));
         assertThrows(IllegalArgumentException.class,()->letters.pay("AP",replacement,payment("1","QA-CANCELLED"),"qa"));
-        obligations.settle("AP",obligation,new ObligationService.SettleInput(
-            cashWallet,DAY,BigDecimal.ONE,"QA-FREE-AFTER-CANCEL"),"qa");
-        // Cash cannot go negative: the reservation was removed, so the
-        // accounting path now enforces availability of actual funds.
-        // This line should fail when cash has no opening balance.
+        // La reserva desapareció; una salida todavía requiere efectivo real.
+        assertThrows(IllegalArgumentException.class,()->obligations.settle(
+            "AP",obligation,new ObligationService.SettleInput(
+                cashWallet,DAY,BigDecimal.ONE,"QA-FREE-AFTER-CANCEL"),"qa"));
+        assertEquals(0,finance.entries().size());
     }
 
     @Test void providerLetterPaymentUsesExistingPayableAndBankCashRules(){
