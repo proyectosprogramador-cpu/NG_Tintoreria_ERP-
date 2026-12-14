@@ -91,7 +91,8 @@ class ObligationCompensationPostgresTest {
             wallet,day,new BigDecimal("15.00"),"comp-ar-pay-02"),"qa");
         Map<String,Object> before=obligations.detail("AR",id);
         assertEquals("PAID",before.get("payment_status"));
-        // Elegir por importe: dos aplicaciones pueden compartir timestamp y ordenarse por UUID.
+        // El orden de dos aplicaciones con la misma marca de tiempo no es determinista.
+        // Compensamos específicamente la aplicación de S/ 10, no la primera UUID.
         @SuppressWarnings("unchecked") List<Map<String,Object>> registered=
             (List<Map<String,Object>>)before.get("allocations");
         UUID allocation=(UUID)registered.stream()

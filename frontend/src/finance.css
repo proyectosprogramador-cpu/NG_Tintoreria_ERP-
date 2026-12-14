@@ -82,3 +82,31 @@
 .fin-compensation-actions{display:flex;justify-content:flex-end;gap:12px;align-items:center;flex-wrap:wrap}
 .fin-compensation-actions button{min-height:42px}
 @media(max-width:700px){.fin-compensation-actions{flex-direction:column}.fin-compensation-actions button{width:100%}}
+
+
+.fin-bank-reconciliation,.fin-cash-closure{display:grid;gap:14px;min-width:0}
+.fin-bank-reconciliation>.primary{justify-self:start}
+.fin-bank-import,.fin-cash-close-form{border:1px solid #dce5e8;background:#f9fbfc;border-radius:12px;padding:15px;display:grid;gap:14px}
+.fin-bank-import .fin-form,.fin-cash-close-form .fin-form{margin:0}
+.fin-csv-help{background:#eff6f7;border:1px solid #c5dadd;padding:12px;border-radius:9px;display:flex;flex-direction:column;gap:6px;color:#315a63}
+.fin-csv-help code{font-size:.78rem;white-space:normal;overflow-wrap:anywhere}
+.fin-csv-help small{color:#496e75;line-height:1.45}
+.fin-bank-import label,.fin-cash-close-form label{min-width:0}
+.fin-bank-import input[type=file]{display:block;width:100%;padding:8px}
+.fin-csv-balance,.fin-count-preview{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:12px;background:#f0f4f7;border:1px solid #dbe4e8;border-radius:9px}
+.fin-csv-balance span,.fin-count-preview span{font-size:.84rem;color:#334155}
+.fin-bank-import>button,.fin-cash-close-form>button{justify-self:start}
+.fin-bank-details{border:1px solid #dce5e8;border-radius:12px;padding:14px;display:grid;gap:13px;margin-top:8px;background:#fbfcfd;min-width:0}
+.fin-bank-details .panelhead{margin:0}
+.fin-bank-details h4{margin:0 0 6px;font-size:1rem;color:#233f4e}
+.fin-bank-candidates{border:1px solid #dce8ec;padding:12px;background:#f3f8fa;border-radius:10px}
+.fin-bank-candidates h4{margin:0 0 12px}
+.fin-bank-details>button{justify-self:start}
+.fin-cash-close-form .fin-check{flex-direction:row;align-items:flex-start;gap:8px;font-size:.84rem;line-height:1.55}
+.fin-cash-close-form .fin-check input{width:auto;flex:0 0 auto;margin-top:3px}
+.fin-cash-closure h4{margin:6px 0 0;color:#233f4e}
+@media(max-width:700px){
+ .fin-bank-import,.fin-cash-close-form,.fin-bank-details{padding:11px}
+ .fin-csv-balance,.fin-count-preview{flex-direction:column;align-items:stretch;gap:8px}
+ .fin-bank-import>button,.fin-cash-close-form>button,.fin-bank-details>button{justify-self:stretch}
+}

@@ -124,6 +124,18 @@ public class TreasuryOperationsService {
             wallets.put((UUID)wallet.get("id"),wallet);
         }
         Map<String,Object> from=wallets.get(data.originWalletId()),to=wallets.get(data.destinationWalletId());
+        for(Map<String,Object> w:locked){
+            UUID walletId=(UUID)w.get("id");
+            List<String> types=db.query("select wallet_type from fin_wallets where id=?",
+                (rs,i)->rs.getString(1),walletId);
+            if(!types.isEmpty()&&"CASH".equals(types.get(0))){
+                LocalDate lastClosed=db.query(
+                    "select max(closing_date) from fin_cash_daily_closures where wallet_id=?",
+                    rs->rs.next()?rs.getObject(1,LocalDate.class):null,walletId);
+                if(lastClosed!=null&&!data.date().isAfter(lastClosed))
+                    throw new IllegalArgumentException("La caja "+w.get("code")+" ya cerró hasta "+lastClosed);
+            }
+        }
         if(Objects.equals(from.get("gl_account_id"),to.get("gl_account_id")))
             throw new IllegalArgumentException("Las cajas/bancos deben tener cuentas contables diferentes");
         BigDecimal available=walletBalance(data.originWalletId());
