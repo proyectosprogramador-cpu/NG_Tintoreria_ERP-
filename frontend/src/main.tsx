@@ -24,6 +24,7 @@ import {SystemHealthCenter} from './system-health';
 import {CopilotWidget} from './copilot';
 import {CommunicationsCenter} from './communications';
 import {FinanceCenter} from './finance';
+import {FinanceObligations} from './finance-obligations';
 import {ModuleCatalog} from './module-catalog';
 import {roadmapGroups,roadmapStatus,filterRoadmap} from './module-roadmap';
 import {invalidateCompanyBrand,removeCompanyLogo,uploadCompanyLogo,useCompanyBrand} from './branding';
@@ -151,6 +152,8 @@ function App(){
     {route==='dashboard'&&<ManagementDashboard canCosting={can('COSTING_READ')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
     {route==='finance-ledger'&&<FinanceCenter area="ledger" canWrite={can('FINANCE_WRITE')} canPost={can('FINANCE_POST')} canClose={can('FINANCE_CLOSE')} onError={setError}/>}
     {route==='finance-treasury'&&<FinanceCenter area="treasury" canWrite={can('TREASURY_WRITE')} canPost={can('FINANCE_POST')} canClose={false} onError={setError}/>}
+    {route==='finance-receivables'&&<FinanceObligations side="AR" canWrite={can('RECEIVABLES_WRITE')} canSettle={can('RECEIVABLES_SETTLE')&&can('TREASURY_WRITE')&&can('FINANCE_POST')} onError={setError}/>}
+    {route==='finance-payables'&&<FinanceObligations side="AP" canWrite={can('PAYABLES_WRITE')} canSettle={can('PAYABLES_SETTLE')&&can('TREASURY_WRITE')&&can('FINANCE_POST')} onError={setError}/>}
     {route==='module-catalog'&&can('ROLE_ADMIN')&&<ModuleCatalog authorities={auths} onNavigate={navigate}/>}
     {route==='quotes'&&<Quotations canWrite={can('QUOTES_WRITE')} canApprove={can('QUOTES_APPROVE')} canCreateOrder={can('ORDERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
     {route==='orders'&&<SalesOrders canWrite={can('ORDERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError} onTraceOrder={can('ORDERS_READ')?(id:string)=>navigate('order-traceability',id):undefined}/>}

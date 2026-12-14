@@ -72,6 +72,10 @@ public class FinanceController {
     @PostMapping("/movements")
     @PreAuthorize("hasAuthority('TREASURY_WRITE')")
     public Map<String,Object> movement(@RequestBody FinanceService.MovementInput v,Authentication auth){
+        // El prefijo ARAP es exclusivo del módulo de aplicación CxC/CxP.
+        // Evita que un movimiento manual se reutilice como pago de una obligación.
+        if(v!=null&&v.externalKey()!=null&&v.externalKey().startsWith("ARAP:"))
+            throw new IllegalArgumentException("La clave de operación está reservada para Cuentas por Cobrar/Pagar");
         return service.recordMovement(v,auth.getName());
     }
 }

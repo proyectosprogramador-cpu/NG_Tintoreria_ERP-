@@ -43,7 +43,7 @@ test('all active modules have unique routes and implementation-backed permission
   const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
   const allRoutes = routes(groups);
   assert.equal(new Set(allRoutes).size, allRoutes.length);
-  assert.equal(allRoutes.length, 32);
+  assert.equal(allRoutes.length, 34);
   for (const group of groups) for (const item of group.items) {
     assert.ok(item.permission.endsWith('_READ') || item.permission === 'ROLE_ADMIN');
     assert.ok(item.help.length > 30);
@@ -52,12 +52,12 @@ test('all active modules have unique routes and implementation-backed permission
 });
 
 
-test('the complete ERP catalog is admin-only while unbuilt modules remain blocked', () => {
+test('the catalog remains admin-only while fiscal and planned routes stay blocked', () => {
   const admin = visibleNavigation(new Set(['ROLE_ADMIN']));
   const warehouse = visibleNavigation(new Set(['INVENTORY_READ']));
   assert.equal(availableRoute(admin, 'module-catalog'), true);
   assert.equal(availableRoute(warehouse, 'module-catalog'), false);
-  for (const planned of ['finance-receivables', 'finance-payables', 'sunat-invoices', 'payroll', 'letters']) {
+  for (const planned of ['sunat-invoices', 'payroll', 'letters']) {
     assert.equal(availableRoute(admin, planned), false, planned+' must remain inaccessible');
   }
 });
@@ -68,4 +68,13 @@ test('Finance reads are separate from inventory and future catalog modules', () 
   assert.deepEqual(new Set(routes(finance)), new Set(['finance-ledger', 'finance-treasury']));
   assert.equal(availableRoute(visibleNavigation(new Set(['INVENTORY_READ'])), 'finance-ledger'), false);
   assert.equal(availableRoute(visibleNavigation(new Set(['ROLE_ADMIN'])), 'module-catalog'), true);
+});
+
+test('Receivable and payable access remains separate from unrelated roles', () => {
+ const ar=visibleNavigation(new Set(['RECEIVABLES_READ']));
+ const ap=visibleNavigation(new Set(['PAYABLES_READ']));
+ assert.deepEqual(routes(ar), ['finance-receivables']);
+ assert.deepEqual(routes(ap), ['finance-payables']);
+ assert.equal(availableRoute(ar,'finance-payables'),false);
+ assert.equal(availableRoute(ap,'finance-ledger'),false);
 });
