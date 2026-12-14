@@ -32,6 +32,9 @@ class Fake:
         if path=='/api/company/branding':return {'tradeName':'NG QA','hasLogo':False}
         if path=='/api/system/status':return {'backend':'UP','database':'UP','version':'QA'}
         if path in ['/api/finance/accounts','/api/orders','/api/clients']:return []
+        if path=='/api/finance/receivables/summary':
+            return {'documents':1,'total':25,'applied':25-self.debt,'outstanding':self.debt,
+                    'overdue_documents':0}
         if path=='/api/finance/receivables':
             return [{'id':OBLIGATION,'reference_number':'CXC-QA-001',
                 'party_name':'Cliente de prueba','outstanding':self.debt,
