@@ -31,6 +31,7 @@ class Fake:
                     'roles':['FINANCE'],'mustChangePassword':False}
         if path=='/api/company/branding':return {'tradeName':'NG QA','hasLogo':False}
         if path=='/api/system/status':return {'backend':'UP','database':'UP','version':'QA'}
+        if path in ['/api/finance/accounts','/api/orders']:return []
         if path=='/api/finance/receivables':
             return [{'id':OBLIGATION,'reference_number':'CXC-QA-001',
                 'party_name':'Cliente de prueba','outstanding':self.debt,
@@ -42,6 +43,7 @@ class Fake:
             if method=='POST':
                 assert body['obligationId']==OBLIGATION
                 assert body['principal']==25
+                assert body['requestKey']
                 assert self.letter is None
                 self.letter={
                     'id':LETTER,'letter_number':'LC-QA-001','side':'AR',
@@ -114,7 +116,7 @@ class LettersBrowser(unittest.TestCase):
             page.get_by_label('Deuda original *',exact=False).select_option(OBLIGATION)
             page.get_by_label('Principal (S/) *',exact=False).fill('25')
             page.get_by_role('button',name='Guardar letra interna').click()
-            expect(page.get_by_text('LC-QA-001')).to_be_visible()
+            expect(page.get_by_role('heading',name='LC-QA-001 · Cliente de prueba')).to_be_visible()
             page.get_by_role('button',name='Aceptar internamente').click()
             expect(page.get_by_text('Letra aceptada administrativamente',exact=False)).to_be_visible()
             page.get_by_role('button',name='Registrar abono').click()
