@@ -1,0 +1,53 @@
+.roadmap-page{display:grid;gap:22px;min-width:0}
+.roadmap-hero{background:linear-gradient(112deg,#163e4a,#1c5260);color:#f9fcff;border-radius:18px;padding:28px 30px;display:flex;justify-content:space-between;gap:22px;align-items:center}
+.roadmap-eyebrow{font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:#aadad8;font-weight:700}
+.roadmap-hero h2{font-size:1.45rem;line-height:1.25;margin:8px 0 10px}
+.roadmap-hero p{color:#e4f1f1;line-height:1.55;margin:0;max-width:720px}
+.roadmap-env{white-space:nowrap;border:1px solid #789ca4;color:#e5f4f6;border-radius:999px;padding:8px 12px;font-size:.78rem}
+.roadmap-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.roadmap-stats>div{border:1px solid #dce5e8;border-radius:14px;padding:15px 17px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.roadmap-stats small{font-size:.78rem;color:#64748b}
+.roadmap-stats b{font-size:1.65rem;color:#0f3542;font-variant-numeric:tabular-nums}
+.roadmap-stats span{color:#64748b;font-size:.77rem}
+.roadmap-section{background:#fff;border:1px solid #dce5e8;border-radius:15px;padding:20px 22px;min-width:0}
+.roadmap-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:18px}
+.roadmap-heading h3{margin:0 0 4px;font-size:1.08rem;color:#173d4a}
+.roadmap-heading p{margin:0;color:#64748b;font-size:.88rem;line-height:1.55}
+.roadmap-legend.available{border:1px solid #a7d9c2;border-radius:999px;background:#eefaf2;color:#176442;padding:5px 11px;font-size:.78rem;font-weight:700}
+.roadmap-available-groups{display:grid;gap:14px}
+.roadmap-available-group h4,.roadmap-pending-group h4{margin:0 0 9px;color:#425968;font-size:.9rem}
+.roadmap-available-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.roadmap-available-items button{display:flex;align-items:center;gap:10px;text-align:left;padding:11px;border:1px solid #dce8e7;background:#f8fbfb;border-radius:9px;color:#1f4952;font-weight:600;font-size:.84rem;min-height:45px}
+.roadmap-available-items button:hover{background:#ebf8f5;border-color:#9ed1c0}
+.roadmap-open-icon{color:#168469;font-size:1.14rem;line-height:1}
+.roadmap-filters{display:flex;flex-wrap:wrap;gap:12px}
+.roadmap-filters label{min-width:min(280px,100%);flex:1 1 220px;display:flex;flex-direction:column;gap:6px;font-size:.82rem;color:#475569}
+.roadmap-filters input,.roadmap-filters select{width:100%;min-width:0}
+.roadmap-result-count{margin:12px 0 17px;color:#64748b;font-size:.8rem}
+.roadmap-pending-group{margin:0 0 20px}
+.roadmap-pending-group:last-of-type{margin-bottom:0}
+.roadmap-pending-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.roadmap-module-card{border:1px solid #dce4e8;background:#fafbfc;border-radius:12px;padding:16px;min-width:0}
+.roadmap-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.roadmap-lock-icon{display:grid;place-items:center;width:26px;height:26px;border:1px solid #cbd5e1;border-radius:8px;color:#75889a;font-size:1.15rem}
+.roadmap-module-card h5{margin:11px 0 7px;font-size:.93rem;color:#334155}
+.roadmap-module-card>p{color:#64748b;font-size:.82rem;line-height:1.5;margin:0 0 13px}
+.roadmap-state{border:1px solid #cbd5e1;border-radius:999px;padding:4px 8px;font-size:.69rem;font-weight:700;white-space:nowrap;color:#64748b;background:#f1f5f9}
+.roadmap-state-review{color:#875b13;border-color:#e8d5a9;background:#fff8e7}
+.roadmap-state-fiscal{color:#9b4949;border-color:#f0c5c5;background:#fff5f5}
+.roadmap-details-button{background:transparent;border:0;color:#176079;padding:5px 0;text-align:left;font-size:.81rem;font-weight:700}
+.roadmap-details-button:hover{text-decoration:underline}
+.roadmap-details{border-top:1px solid #e2e8f0;margin-top:11px;padding-top:10px;color:#64748b;font-size:.8rem}
+.roadmap-details p{line-height:1.5;margin:0 0 8px}
+.roadmap-details ul{margin:0 0 13px;padding-left:19px;line-height:1.65}
+.roadmap-disabled-preview button{width:100%;cursor:not-allowed;color:#798595;background:#e9edf1;border:1px solid #d4dbe1;border-radius:9px;padding:10px;font-size:.8rem;font-weight:650}
+.roadmap-empty{padding:23px;border:1px dashed #d3dce5;border-radius:10px;color:#64748b;text-align:center}
+.roadmap-footer-note{font-size:.83rem;line-height:1.55;color:#64748b;margin:0 0 14px;padding:0 3px}
+.roadmap-menu-section{margin-top:18px;border-top:1px solid #54717c;padding-top:16px}
+.roadmap-menu-caption{font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;color:#a1c2c9;padding:0 10px 11px;font-weight:800}
+.roadmap-menu-disabled{width:100%;text-align:left;padding:7px 9px;margin:2px 0;border:0;border-radius:8px;display:flex;flex-direction:column;gap:3px;background:transparent!important;color:#c5d1d4!important;opacity:.73;cursor:not-allowed!important}
+.roadmap-menu-disabled .roadmap-menu-title{font-size:.83rem}
+.roadmap-menu-disabled .roadmap-menu-state{font-size:.68rem;color:#bad0d5}
+.roadmap-menu-disabled:disabled{opacity:.73}
+@media(max-width:720px){.roadmap-hero{padding:20px;flex-direction:column;align-items:flex-start}.roadmap-env{white-space:normal}.roadmap-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.roadmap-stats>div:last-child{grid-column:1/-1}.roadmap-section{padding:16px}.roadmap-pending-grid{grid-template-columns:1fr}}
+@media print{.roadmap-hero{background:#fff;color:#111827}.roadmap-hero p{color:#334155}.roadmap-details-button,.roadmap-available-items button{display:none}}
