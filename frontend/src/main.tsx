@@ -23,6 +23,7 @@ import {DocumentCenter} from './documents';
 import {SystemHealthCenter} from './system-health';
 import {CopilotWidget} from './copilot';
 import {CommunicationsCenter} from './communications';
+import {FinanceCenter} from './finance';
 import {ModuleCatalog} from './module-catalog';
 import {roadmapGroups,roadmapStatus,filterRoadmap} from './module-roadmap';
 import {invalidateCompanyBrand,removeCompanyLogo,uploadCompanyLogo,useCompanyBrand} from './branding';
@@ -148,6 +149,8 @@ function App(){
     {activeItem&&<details className="module-help" key={route}><summary>Cómo usar esta sección</summary><p>{activeItem.help}</p></details>}
     {!route&&<div className="panel"><h2>Sin secciones asignadas</h2><p>Solicite al administrador que revise los permisos de su cuenta para acceder a las tareas de su área.</p></div>}
     {route==='dashboard'&&<ManagementDashboard canCosting={can('COSTING_READ')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
+    {route==='finance-ledger'&&<FinanceCenter area="ledger" canWrite={can('FINANCE_WRITE')} canPost={can('FINANCE_POST')} canClose={can('FINANCE_CLOSE')} onError={setError}/>}
+    {route==='finance-treasury'&&<FinanceCenter area="treasury" canWrite={can('TREASURY_WRITE')} canPost={can('FINANCE_POST')} canClose={false} onError={setError}/>}
     {route==='module-catalog'&&can('ROLE_ADMIN')&&<ModuleCatalog authorities={auths} onNavigate={navigate}/>}
     {route==='quotes'&&<Quotations canWrite={can('QUOTES_WRITE')} canApprove={can('QUOTES_APPROVE')} canCreateOrder={can('ORDERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
     {route==='orders'&&<SalesOrders canWrite={can('ORDERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError} onTraceOrder={can('ORDERS_READ')?(id:string)=>navigate('order-traceability',id):undefined}/>}

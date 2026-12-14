@@ -43,7 +43,7 @@ test('all active modules have unique routes and implementation-backed permission
   const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
   const allRoutes = routes(groups);
   assert.equal(new Set(allRoutes).size, allRoutes.length);
-  assert.equal(allRoutes.length, 30);
+  assert.equal(allRoutes.length, 32);
   for (const group of groups) for (const item of group.items) {
     assert.ok(item.permission.endsWith('_READ') || item.permission === 'ROLE_ADMIN');
     assert.ok(item.help.length > 30);
@@ -52,13 +52,20 @@ test('all active modules have unique routes and implementation-backed permission
 });
 
 
-test('the complete ERP catalog is restricted to admins and does not expose pending modules as active routes', () => {
+test('the complete ERP catalog is admin-only while unbuilt modules remain blocked', () => {
   const admin = visibleNavigation(new Set(['ROLE_ADMIN']));
   const warehouse = visibleNavigation(new Set(['INVENTORY_READ']));
   assert.equal(availableRoute(admin, 'module-catalog'), true);
   assert.equal(availableRoute(warehouse, 'module-catalog'), false);
-  for (const planned of ['finance-ledger', 'finance-treasury', 'finance-receivables',
-                         'finance-payables', 'sunat-invoices', 'payroll', 'letters']) {
+  for (const planned of ['finance-receivables', 'finance-payables', 'sunat-invoices', 'payroll', 'letters']) {
     assert.equal(availableRoute(admin, planned), false, planned+' must remain inaccessible');
   }
+});
+
+
+test('Finance reads are separate from inventory and future catalog modules', () => {
+  const finance = visibleNavigation(new Set(['FINANCE_READ', 'TREASURY_READ']));
+  assert.deepEqual(new Set(routes(finance)), new Set(['finance-ledger', 'finance-treasury']));
+  assert.equal(availableRoute(visibleNavigation(new Set(['INVENTORY_READ'])), 'finance-ledger'), false);
+  assert.equal(availableRoute(visibleNavigation(new Set(['ROLE_ADMIN'])), 'module-catalog'), true);
 });

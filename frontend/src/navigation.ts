@@ -49,6 +49,10 @@ const navigation: NavigationGroup[] = [
     {route: 'reports', label: 'Reportes', permission: 'REPORTS_READ', help: 'Seleccione el reporte y el formato disponible para su rol. Compruebe el período y los filtros antes de descargarlo.', keywords: 'reporte informe excel pdf'},
     {route: 'communications', label: 'Alertas y comunicaciones', permission: 'NOTIFICATIONS_READ', help: 'Consulte contactos, reglas y registros de alertas. Revise el modo de envío antes de realizar una prueba.', keywords: 'comunicación alertas notificación correo whatsapp ia'},
   ]},
+  {id: 'finance', label: 'Finanzas y tesorería', items: [
+    {route: 'finance-ledger', label: 'Contabilidad', permission: 'FINANCE_READ', help: 'Configure cuentas y períodos, registre asientos balanceados y consulte las sumas. La emisión SUNAT y los libros electrónicos aún no están habilitados.', keywords: 'finanzas contabilidad asiento mayor diario balance plan contable pcge'},
+    {route: 'finance-treasury', label: 'Cajas y bancos', permission: 'TREASURY_READ', help: 'Registre cajas y cuentas bancarias con cuentas contables asociadas. Los ingresos y egresos crean asientos; todavía no son transferencias bancarias reales.', keywords: 'tesorería caja banco efectivo ingreso egreso pago cobro movimiento'},
+  ]},
   {id: 'administration', label: 'Configuración', items: [
     {route: 'company', label: 'Datos de la empresa', permission: 'COMPANY_READ', help: 'Configure la identificación, el logo y los datos que aparecerán en los documentos de la empresa.', keywords: 'empresa razón social ruc identidad logo'},
     {route: 'masters', label: 'Catálogos y máquinas', permission: 'MASTERS_READ', help: 'Configure telas, colores, procesos, acabados, unidades y máquinas. Verifique las capacidades antes de programar producción.', keywords: 'maestro catálogo máquina tela color proceso acabado unidad'},
