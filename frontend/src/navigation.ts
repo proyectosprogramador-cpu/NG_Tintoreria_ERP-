@@ -2,6 +2,8 @@ export type NavigationItem = {
   route: string;
   label: string;
   permission: string;
+  /** Additional permissions required along with permission; admins bypass. */
+  permissionsAll?: readonly string[];
   help: string;
   keywords?: string;
 };
@@ -53,6 +55,8 @@ const navigation: NavigationGroup[] = [
     {route: 'finance-ledger', label: 'Contabilidad', permission: 'FINANCE_READ', help: 'Configure cuentas y períodos, registre asientos balanceados y consulte las sumas. La emisión SUNAT y los libros electrónicos aún no están habilitados.', keywords: 'finanzas contabilidad asiento mayor diario balance plan contable pcge'},
     {route: 'finance-receivables', label: 'Cuentas por cobrar', permission: 'RECEIVABLES_READ', help: 'Controle documentos de clientes, vencimientos y abonos parciales. Registrar una factura externa no significa emitirla en SUNAT.', keywords: 'cuentas cobrar cxc clientes factura saldo cartera cobranza recibos'},
     {route: 'finance-payables', label: 'Cuentas por pagar', permission: 'PAYABLES_READ', help: 'Controle deudas de proveedores, vencimientos y pagos parciales. Cada salida de caja se vincula con su asiento.', keywords: 'cuentas pagar cxp proveedores deuda facturas vencimientos'},
+    {route: 'finance-letters-ar', label: 'Letras por cobrar', permission: 'LETTERS_READ', permissionsAll: ['RECEIVABLES_READ'], help: 'Registre letras internas vinculadas a cuentas por cobrar. Controle aceptación, vencimientos y abonos sin crear una segunda deuda ni emitir títulos legales.', keywords: 'letras por cobrar títulos cobranza vencimiento canje cartera clientes'},
+    {route: 'finance-letters-ap', label: 'Letras por pagar', permission: 'LETTERS_READ', permissionsAll: ['PAYABLES_READ'], help: 'Gestione letras internas de proveedores vinculadas a cuentas por pagar, pagos, vencimientos y renovación sin duplicar obligaciones.', keywords: 'letras por pagar proveedores vencimientos pagos renovación cartera'},
     {route: 'finance-treasury', label: 'Cajas y bancos', permission: 'TREASURY_READ', help: 'Registre cajas y cuentas bancarias con cuentas contables asociadas. Los ingresos y egresos crean asientos; todavía no son transferencias bancarias reales.', keywords: 'tesorería caja banco efectivo ingreso egreso pago cobro movimiento'},
   ]},
   {id: 'administration', label: 'Configuración', items: [
@@ -71,7 +75,8 @@ const navigation: NavigationGroup[] = [
 
 export function visibleNavigation(authorities: ReadonlySet<string>): NavigationGroup[] {
   return navigation.map(group => ({...group, items: group.items.filter(item =>
-    authorities.has('ROLE_ADMIN') || authorities.has(item.permission),
+    authorities.has('ROLE_ADMIN') || (authorities.has(item.permission)
+      && (item.permissionsAll||[]).every(permission=>authorities.has(permission))),
   )})).filter(group => group.items.length > 0);
 }
 
