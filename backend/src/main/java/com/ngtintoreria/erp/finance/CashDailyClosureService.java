@@ -29,12 +29,8 @@ public class CashDailyClosureService {
              order by c.closed_at desc limit 300
             """);
     }
-    public Map<String,Object> close(ClosureInput data,String actor){
-        return doClose(data,actor);
-    }
-
     @Transactional
-    public Map<String,Object> doClose(ClosureInput data,String actor){
+    public Map<String,Object> close(ClosureInput data,String actor){
         if(data==null||data.walletId()==null||data.closingDate()==null)
             throw new IllegalArgumentException("Indique caja y fecha");
         if(!Boolean.TRUE.equals(data.confirmed()))
