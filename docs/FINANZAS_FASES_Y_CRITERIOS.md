@@ -77,3 +77,25 @@ Migración V33 con auxiliares de obligaciones (AR/AP) y aplicaciones. Las obliga
 - No se incluyen créditos con cronograma de cuotas, registro automático de IGV/detracción/retención, facturación electrónica, intercambio de XML/CDR, conciliación bancaria ni anticipos; esas funciones necesitan sus propios modelos y pruebas.
 - Validación imprescindible: doble solicitud concurrente y situaciones de error de red, reversión de cobro/pago y compensación de notas de crédito. No utilizar todavía este auxiliar como contabilidad definitiva.
 
+
+
+## Fase 5 — Compensación de cobros y pagos aplicada (PR #17)
+
+El núcleo de reversión manual (PR #16) solo puede revertir asientos de origen MANUAL. Una aplicación de CxC/CxP implica simultáneamente un saldo auxiliar, un movimiento de caja/banco y un asiento contable, por lo que requiere compensación integral en lugar de borrar o modificar el registro original.
+
+La migración V36 implementa fin_allocation_compensations, con relación unívoca a cada aplicación original, motivo y sustento, movimiento monetario de contrapartida, fecha y responsable. La API solo admite correcciones cuando el usuario confirma que la **devolución real al cliente** (CxC) o la **recuperación real desde el proveedor** (CxP) ya ocurrió, y aporta una referencia comprobable. El ERP no ejecuta pagos externos.
+
+Reglas críticas:
+- Se bloquea la obligación antes de mover fondos; después se registra el asiento monetario contrario usando exactamente la misma cuenta de control, importe y caja/banco.
+- Para un cobro CxC originalmente ingresado a caja/banco se registra una salida; si no existen fondos suficientes se rechaza la operación sin alterar el auxiliar.
+- Para un pago CxP originalmente egresado de caja/banco se registra una entrada únicamente al confirmar que se recuperó el dinero.
+- Una aplicación no puede compensarse más de una vez. Repetir exactamente la misma clave y datos devuelve el registro existente sin crear otro movimiento. Reutilizar la clave en otra aplicación se rechaza.
+- Se respeta fecha posterior o igual a la aplicación y el bloqueo de períodos cerrados. La corrección puede efectuarse en un período posterior que esté abierto.
+- El registro original y sus asientos son inmutables. La compensación genera un nuevo movimiento, un nuevo asiento, disminuye el valor aplicado y restaura el saldo pendiente.
+- El historial muestra ambos movimientos, motivo, referencia del sustento y responsable; solo los roles con RECEIVABLES_COMPENSATE o PAYABLES_COMPENSATE, FINANCE_POST y TREASURY_WRITE pueden ejecutar la API.
+- **No modifica ni anula facturas/boletas, no emite notas de crédito/débito, no cancela documentos SUNAT ni modifica los extractos bancarios**. Es una reversión de cobro/pago interno, no una reversión fiscal.
+
+Pruebas obligatorias con PostgreSQL y datos ficticios: CxC con dos cobros y compensación de uno, CxP recuperado, reintento exacto, misma clave con otros datos, fondos insuficientes para devolución, período cerrado, confirmación ausente y fecha anterior al pago. La prueba del navegador comprueba que el botón no aparece tras una compensación y que no se envían peticiones a SUNAT.
+
+Pendientes antes del Go-Live financiero: revisión de estados y auxiliares con el contador, autorización por roles reales, conciliación con pruebas de dinero efectivamente devuelto/recuperado, transacciones concurrentes en distintas sesiones, validez de sustentos, reversión de transferencias entre bancos, conciliación bancaria real y recuperación de backups. Mantener el PR en borrador y la versión financiera sin desplegar en Render hasta su aceptación.
+

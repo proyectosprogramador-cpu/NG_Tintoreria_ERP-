@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import './finance.css';
 
 type Item=Record<string,any>;
-type Props={side:'AR'|'AP';canWrite:boolean;canSettle:boolean;onError:(s:string)=>void};
+type Props={side:'AR'|'AP';canWrite:boolean;canSettle:boolean;canCompensate?:boolean;onError:(s:string)=>void};
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'});
 const cash=(v:any)=>new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}).format(Number(v||0));
 const dueStatus:Record<string,string>={OPEN:'Pendiente',PARTIAL:'Pago parcial',PAID:'Cancelada',OVERDUE:'Vencida'};
@@ -12,6 +12,7 @@ const base=(side:'AR'|'AP')=>side==='AR'?'/api/finance/receivables':'/api/financ
 const initial=()=>({partyId:'',sourceKind:'INTERNAL',documentType:'INTERNAL',documentReference:'',controlAccountId:'',
  salesOrderId:'',purchaseOrderId:'',issueDate:today(),dueDate:today(),total:'',notes:''});
 const initialPayment=()=>({walletId:'',date:today(),amount:'',idempotencyKey:crypto.randomUUID()});
+const initialCompensation=()=>({allocationId:'',date:today(),reason:'',evidenceReference:'',requestKey:crypto.randomUUID(),confirmedCashEffect:false});
 async function api(path:string,opts:RequestInit={}){
  const token=localStorage.getItem('ngerp_token')||'';
  const headers:Record<string,string>={'Content-Type':'application/json'};
@@ -22,12 +23,13 @@ async function api(path:string,opts:RequestInit={}){
  return body;
 }
 
-export function FinanceObligations({side,canWrite,canSettle,onError}:Props){
+export function FinanceObligations({side,canWrite,canSettle,canCompensate=false,onError}:Props){
  const isAR=side==='AR',endpoint=base(side);
  const [docs,setDocs]=useState<Item[]>([]),[summary,setSummary]=useState<Item>({}),[parties,setParties]=useState<Item[]>([]),
        [accounts,setAccounts]=useState<Item[]>([]),[orders,setOrders]=useState<Item[]>([]),[wallets,setWallets]=useState<Item[]>([]);
  const [filter,setFilter]=useState(''),[status,setStatus]=useState('ALL'),[showCreate,setShowCreate]=useState(false);
  const [form,setForm]=useState(initial),[selected,setSelected]=useState<Item|null>(null),[payment,setPayment]=useState(initialPayment);
+ const [compensation,setCompensation]=useState(initialCompensation);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const load=async()=>{
    const [records,stats,people,acc,orderList,walletList]=await Promise.all([
@@ -37,7 +39,7 @@ export function FinanceObligations({side,canWrite,canSettle,onError}:Props){
       api('/api/finance/wallets')]);
    setDocs(records);setSummary(stats);setParties(people);setAccounts(acc);setOrders(orderList);setWallets(walletList);
  };
- useEffect(()=>{setSelected(null);setShowCreate(false);setForm(initial());setPayment(initialPayment());
+ useEffect(()=>{setSelected(null);setShowCreate(false);setForm(initial());setPayment(initialPayment());setCompensation(initialCompensation());
    setMessage('');load().catch((e:Error)=>onError(e.message));},[side]);
  const filtered=useMemo(()=>docs.filter(d=>{
    const all=[d.reference_number,d.document_reference,d.party_name,d.source_kind].join(' ').toLocaleLowerCase('es');
@@ -63,7 +65,7 @@ export function FinanceObligations({side,canWrite,canSettle,onError}:Props){
   finally{setBusy(false)}
  };
  const open=async(id:string)=>{
-   try{setMessage('');setSelected(await api(endpoint+'/'+id));setPayment(initialPayment());}
+   try{setMessage('');setSelected(await api(endpoint+'/'+id));setPayment(initialPayment());setCompensation(initialCompensation());}
    catch(e:any){onError(e.message)}
  };
  const settle=async(e:React.FormEvent)=>{
@@ -78,6 +80,22 @@ export function FinanceObligations({side,canWrite,canSettle,onError}:Props){
    }catch(error:any){setMessage('Error: '+(error.message||'No se aplicó el movimiento'))}
    finally{setBusy(false)}
  };
+ const compensate=async(e:React.FormEvent)=>{
+   e.preventDefault();if(!selected||busy||!canCompensate||!compensation.allocationId)return;
+   try{
+    setBusy(true);setMessage('');
+    const result=await api(endpoint+'/'+selected.id+'/allocations/'+compensation.allocationId+'/compensations',{
+      method:'POST',body:JSON.stringify({
+       date:compensation.date,reason:compensation.reason,evidenceReference:compensation.evidenceReference,
+       requestKey:compensation.requestKey,confirmedCashEffect:compensation.confirmedCashEffect
+      })
+    });
+    setSelected(result);await load();setCompensation(initialCompensation());
+    setMessage(isAR?'Cobro compensado y saldo pendiente restaurado.':'Pago compensado y saldo pendiente restaurado.');
+   }catch(error:any){setMessage('Error: '+(error.message||'No se pudo compensar la aplicación'))}
+   finally{setBusy(false)}
+ };
+ const selectedAllocation=(selected?.allocations||[]).find((a:Item)=>a.id===compensation.allocationId);
  const update=(key:string,value:string)=>setForm(f=>({...f,[key]:value}));
  const selectSource=(source:string)=>setForm(f=>({...f,sourceKind:source,documentType:source==='SUNAT_REGISTERED'?'INVOICE':source}));
  const amountValid=(v:string)=>/^\d+(?:\.\d{1,2})?$/.test(v)&&Number(v)>0;
@@ -153,11 +171,52 @@ export function FinanceObligations({side,canWrite,canSettle,onError}:Props){
     </div>
     <div className="fin-detail">
       <b>Historial de {isAR?'cobros':'pagos'}</b>
-      <div className="tablewrap"><table><thead><tr><th>Fecha</th><th>Caja/Banco</th><th>Movimiento</th><th>Importe</th><th>Responsable</th></tr></thead>
-       <tbody>{(selected.allocations||[]).map((a:Item)=><tr key={a.id}><td>{a.applied_date}</td><td>{a.wallet_name}</td><td>{a.movement_number}</td><td>{cash(a.amount)}</td><td>{a.created_by}</td></tr>)}</tbody>
-      </table></div>
+      <div className="tablewrap"><table><thead><tr><th>Fecha</th><th>Caja/Banco</th><th>Movimiento</th><th>Importe</th><th>Estado</th><th>Responsable</th><th>Corrección</th></tr></thead>
+        <tbody>{(selected.allocations||[]).map((a:Item)=><tr key={a.id}>
+          <td>{a.applied_date}</td><td>{a.wallet_name}</td><td>{a.movement_number}</td>
+          <td>{cash(a.amount)}</td>
+          <td>{a.allocation_status==='COMPENSATED'?'Compensado':'Aplicado'}</td>
+          <td>{a.created_by}</td>
+          <td>{a.allocation_status==='COMPENSATED'?<span className="fin-compensated">
+            <b>{a.compensating_movement_number}</b>
+            <small>Referencia: {a.evidence_reference}</small>
+            <small>Motivo: {a.compensation_reason}</small>
+           </span>:canCompensate?<button type="button" disabled={busy}
+             onClick={()=>setCompensation({...initialCompensation(),allocationId:a.id,date:today()})}>
+             Compensar aplicación
+           </button>:<span>—</span>}</td>
+        </tr>)}</tbody>
+       </table></div>
       {(selected.allocations||[]).length===0&&<p>Sin aplicaciones registradas.</p>}
     </div>
+    {canCompensate&&selectedAllocation&&selectedAllocation.allocation_status!=='COMPENSATED'&&<form className="fin-compensation-form" onSubmit={compensate}>
+      <div>
+       <h4>{isAR?'Compensación de cobro':'Compensación de pago'} · {cash(selectedAllocation.amount)}</h4>
+       <p>Solo registre esta corrección cuando se haya verificado la {isAR?'devolución real del dinero al cliente':'recuperación real del dinero del proveedor'}.
+        El ERP no ordena movimientos en bancos externos ni anula comprobantes SUNAT.</p>
+      </div>
+      <div className="fin-form">
+       <label>Fecha del movimiento inverso *<input required type="date" min={selectedAllocation.applied_date}
+         value={compensation.date} onChange={e=>setCompensation({...compensation,date:e.target.value})}/></label>
+       <label>Referencia del sustento *<input required minLength={6} maxLength={120}
+         value={compensation.evidenceReference} onChange={e=>setCompensation({...compensation,evidenceReference:e.target.value})}
+         placeholder="Voucher, recibo o constancia"/></label>
+       <label className="fin-wide">Motivo de corrección *<textarea required rows={2} minLength={10} maxLength={500}
+         value={compensation.reason} onChange={e=>setCompensation({...compensation,reason:e.target.value})}
+         placeholder="Detalle del error y de la operación monetaria inversa"/></label>
+      </div>
+      <label className="fin-check"><input type="checkbox" checked={compensation.confirmedCashEffect}
+        onChange={e=>setCompensation({...compensation,confirmedCashEffect:e.target.checked})}/>
+        Confirmo que el movimiento monetario inverso fue realizado y verificado; el sustento está disponible.</label>
+      <div className="fin-compensation-actions">
+       <button type="button" disabled={busy} onClick={()=>setCompensation(initialCompensation())}>Cancelar</button>
+       <button type="submit" className="primary" disabled={busy||!compensation.confirmedCashEffect
+         ||compensation.reason.trim().length<10||compensation.evidenceReference.trim().length<6
+         ||compensation.date<selectedAllocation.applied_date}>
+         {busy?'Compensando...':'Confirmar compensación'}
+       </button>
+      </div>
+     </form>}
     {canSettle&&Number(selected.outstanding)>0&&<form className="fin-form" onSubmit={settle}>
      <label>Caja / Banco *<select required value={payment.walletId} onChange={e=>setPayment({...payment,walletId:e.target.value})}>
       <option value="">Seleccione...</option>{wallets.filter(w=>w.active).map(w=><option key={w.id} value={w.id}>{w.code} · {w.name} · {cash(w.balance)}</option>)}

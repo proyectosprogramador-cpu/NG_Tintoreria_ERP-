@@ -138,10 +138,17 @@ public class ObligationService {
         Map<String,Object> result=new LinkedHashMap<>(rows.get(0));
         result.put("allocations",db.queryForList("""
             select a.id,a.movement_id,m.movement_number,a.wallet_id,w.name wallet_name,
-                   a.applied_date,a.amount,a.created_by,a.created_at
+                   a.applied_date,a.amount,a.created_by,a.created_at,
+                   case when cmp.id is null then 'ACTIVE' else 'COMPENSATED' end allocation_status,
+                   cmp.id compensation_id,cmp.compensating_movement_id,
+                   cmp.compensation_date,cmp.reason compensation_reason,
+                   cmp.evidence_reference,cmp.created_by compensated_by,
+                   inverse.movement_number compensating_movement_number
             from fin_allocations a
             join fin_money_movements m on m.id=a.movement_id
             join fin_wallets w on w.id=a.wallet_id
+            left join fin_allocation_compensations cmp on cmp.allocation_id=a.id
+            left join fin_money_movements inverse on inverse.id=cmp.compensating_movement_id
             where a.obligation_id=? order by a.created_at,a.id
             """,id));
         return result;

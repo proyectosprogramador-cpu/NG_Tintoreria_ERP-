@@ -10,17 +10,19 @@ CLIENT='11111111-1111-4111-8111-111111111111'
 ACCOUNT='22222222-2222-4222-8222-222222222222'
 WALLET='33333333-3333-4333-8333-333333333333'
 OBLIGATION='44444444-4444-4444-8444-444444444444'
-PERMS=['FINANCE_READ','RECEIVABLES_READ','RECEIVABLES_WRITE','RECEIVABLES_SETTLE',
+PERMS=['FINANCE_READ','RECEIVABLES_READ','RECEIVABLES_WRITE','RECEIVABLES_SETTLE','RECEIVABLES_COMPENSATE',
        'TREASURY_READ','TREASURY_WRITE','FINANCE_POST']
 class MockApi:
-    def __init__(self):
+    def __init__(self,permissions=None):
         self.calls=[]
         self.documents=[]
         self.allocations=[]
+        self.compensations=[]
+        self.permissions=PERMS if permissions is None else permissions
     def respond(self,method,path,body):
         if path=='/api/auth/me':
             return {'displayName':'QA Finanzas (datos ficticios)','roles':['FINANCE'],
-                    'authorities':PERMS,'mustChangePassword':False}
+                    'authorities':self.permissions,'mustChangePassword':False}
         if path=='/api/company/branding':return {'tradeName':'NG Tintorería · QA','legalName':'QA','hasLogo':False}
         if path=='/api/system/status':return {'backend':'UP','database':'UP','version':'QA'}
         if path=='/api/finance/accounts':
@@ -62,6 +64,20 @@ class MockApi:
                 'movement_id':'77777777-7777-4777-8777-777777777777',
                 'wallet_id':WALLET,'wallet_name':'Caja ficticia','movement_number':'MOV-QA-001',
                 'applied_date':body['date'],'amount':10,'created_by':'qa'})
+            return self.detail()
+        if path==f'/api/finance/receivables/{OBLIGATION}/allocations/66666666-6666-4666-8666-666666666666/compensations':
+            assert method=='POST' and body['confirmedCashEffect'] is True
+            assert body['requestKey'] and len(body['reason'].strip())>=10
+            assert len(body['evidenceReference'].strip())>=6
+            assert len(self.compensations)==0
+            self.compensations.append(body)
+            self.documents[0]['applied']=0
+            self.documents[0]['outstanding']=25
+            self.documents[0]['payment_status']='OPEN'
+            self.allocations[0]['allocation_status']='COMPENSATED'
+            self.allocations[0]['compensating_movement_number']='MOV-QA-REV-001'
+            self.allocations[0]['evidence_reference']=body['evidenceReference']
+            self.allocations[0]['compensation_reason']=body['reason']
             return self.detail()
         raise AssertionError(f'API fixture missing: {method} {path}')
     def detail(self):
@@ -114,6 +130,18 @@ class FinanceBrowser(unittest.TestCase):
             page.get_by_role('button',name='Registrar cobro').click()
             expect(page.get_by_text('MOV-QA-001')).to_be_visible()
             assert fake.documents[0]['outstanding']==15
+            page.get_by_role('button',name='Compensar aplicación').click()
+            expect(page.get_by_role('button',name='Confirmar compensación')).to_be_disabled()
+            page.get_by_label('Referencia del sustento *',exact=False).fill('VOUCHER-QA-001')
+            page.get_by_label('Motivo de corrección *',exact=False).fill('Devolución de dinero verificada por error de cobro')
+            page.get_by_label('Confirmo que el movimiento monetario inverso fue realizado',exact=False).check()
+            page.get_by_role('button',name='Confirmar compensación').click()
+            expect(page.get_by_text('MOV-QA-REV-001')).to_be_visible()
+            expect(page.get_by_text('VOUCHER-QA-001')).to_be_visible()
+            expect(page.get_by_role('button',name='Compensar aplicación')).to_have_count(0)
+            assert fake.documents[0]['outstanding']==25
+            assert fake.documents[0]['applied']==0
+            assert len(fake.compensations)==1
             assert not getattr(fake,'error',None),getattr(fake,'error',None)
             assert not errors,errors
             assert not any('sunat' in path.lower() for _,path,_ in fake.calls)
