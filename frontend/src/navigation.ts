@@ -18,6 +18,7 @@ const navigation: NavigationGroup[] = [
   {id: 'overview', label: 'Inicio', items: [
     {route: 'dashboard', label: 'Resumen del negocio', permission: 'DASHBOARD_READ', help: 'Revise los indicadores y pendientes. El período elegido se aplica al análisis; los pedidos abiertos y las alertas muestran la situación actual.', keywords: 'inicio tablero dashboard indicadores'},
     {route: 'module-catalog', label: 'Mapa completo del ERP', permission: 'ROLE_ADMIN', help: 'Revise las funciones operativas y el avance de los módulos futuros. Las funciones en pruebas o pendientes se muestran bloqueadas y no registran operaciones.', keywords: 'modulos catalogo avance finanzas contabilidad sunat planillas facturas bancos letras'},
+    {route: 'enterprise-demo', label: 'Demo empresarial', permission: 'ROLE_ADMIN', help: 'Visualice módulos contables, documentos y personal con empresas ficticias. No se guardan configuraciones, se envían facturas ni se accede a datos de otras empresas.', keywords: 'demostracion demo multiempresa empresas regímenes configuración prueba simulador finanzas planillas sunat'},
   ]},
   {id: 'commercial', label: 'Ventas y clientes', items: [
     {route: 'quotes', label: 'Cotizaciones y proformas', permission: 'QUOTES_READ', help: 'Registre la propuesta, revise cantidades y precios, y confirme la aprobación antes de generar el pedido.', keywords: 'cotización venta propuesta presupuesto'},
