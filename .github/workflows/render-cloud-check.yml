@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [cloud-full]
   push:
-    branches: [cloud-full, feature/finance-ar-ap-20261213, feature/treasury-transfers-counts-20261213]
+    branches: [cloud-full, feature/finance-ar-ap-20261213, feature/treasury-transfers-counts-20261213, feature/finance-reversal-reconciliation-20261213]
 
 permissions:
   contents: read
