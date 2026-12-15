@@ -2,9 +2,9 @@ name: Render cloud - validacion previa
 
 on:
   pull_request:
-    branches: [cloud-full, feature/bank-reconciliation-cash-close-20261213]
-  push:
     branches: [cloud-full, feature/finance-letters-20261213]
+  push:
+    branches: [cloud-full, feature/hr-foundation-20261214]
 
 permissions:
   contents: read
