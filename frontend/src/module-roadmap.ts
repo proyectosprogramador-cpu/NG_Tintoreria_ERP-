@@ -79,10 +79,12 @@ export const roadmapGroups: readonly RoadmapGroup[] = [
   },
   {
     id:'hr-roadmap',title:'Personal y planillas',modules:[
-      {id:'employees',title:'Trabajadores',status:'planned',summary:'Información laboral y acceso restringido por rol.',
-        plannedFeatures:['Ficha de trabajador y contrato','Régimen laboral','Historial y documentación']},
-      {id:'attendance',title:'Asistencia e incidencias',status:'planned',summary:'Turnos, faltas, permisos, horas y novedades.',
-        plannedFeatures:['Asistencia y horarios','Licencias y horas adicionales','Aprobación de incidencias']},
+      {id:'employees',title:'Trabajadores',status:'review',summary:'Fichas, cargos y áreas implementados en rama de revisión, aún no habilitados para datos laborales reales.',
+        plannedFeatures:['Ficha de trabajador y cargo','Documento e ingreso laboral','Desactivación controlada y permisos HR']},
+      {id:'contracts-shifts',title:'Contratos y turnos',status:'review',summary:'Contratos administrativos y horarios con historial y restricciones de vigencia, sin cálculos de planilla.',
+        plannedFeatures:['Registro y cierre de contratos','Turnos y descansos por área','Historial conservado de trabajadores']},
+      {id:'attendance',title:'Asistencia e incidencias',status:'review',summary:'Marcaciones, permisos y revisión de incidencias implementados para pruebas, sin descuentos automáticos.',
+        plannedFeatures:['Registro diario de asistencia','Incidencias y justificantes','Aprobación y auditoría de decisiones']},
       {id:'payroll',title:'Planillas y beneficios',status:'planned',summary:'Cálculo de remuneraciones según el régimen laboral confirmado.',
         plannedFeatures:['Conceptos y descuentos','Beneficios y provisiones aplicables','Asientos y exportaciones']},
       {id:'payslips',title:'Boletas de pago',status:'planned',summary:'Documentos de remuneraciones distintos de las boletas de venta.',
