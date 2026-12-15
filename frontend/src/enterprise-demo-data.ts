@@ -125,7 +125,7 @@ const operational:DemoPreview={
 };
 
 export function previewFor(moduleId:string):DemoPreview{
- if(['employees','attendance'].includes(moduleId))return hr;
+ if(['employees','attendance','contracts-shifts'].includes(moduleId))return hr;
  if(['payroll','payslips'].includes(moduleId))return payroll;
  if(['reconciliation','cash-counts','transfers','cash-banks'].includes(moduleId))return treasury;
  if(['bills','letters'].includes(moduleId))return letters;

@@ -10,6 +10,9 @@ test('the roadmap distinguishes code in review from planned and fiscal-only feat
   assert.equal(all.find(module=>module.id==='accounting')?.status,'review');
   assert.equal(all.find(module=>module.id==='transfers')?.status,'review');
   assert.equal(all.find(module=>module.id==='cash-counts')?.status,'review');
+  assert.equal(all.find(module=>module.id==='employees')?.status,'review');
+  assert.equal(all.find(module=>module.id==='attendance')?.status,'review');
+  assert.equal(all.find(module=>module.id==='contracts-shifts')?.status,'review');
   assert.equal(all.find(module=>module.id==='payroll')?.status,'planned');
   assert.equal(all.find(module=>module.id==='transport-guides')?.status,'fiscal');
   for (const module of all) {
