@@ -26,6 +26,7 @@ import {CommunicationsCenter} from './communications';
 import {FinanceCenter} from './finance';
 import {FinanceObligations} from './finance-obligations';
 import {FinanceLetters} from './finance-letters';
+import {PersonnelCenter} from './personnel';
 import {ModuleCatalog} from './module-catalog';
 import {roadmapGroups,roadmapStatus,filterRoadmap} from './module-roadmap';
 import {invalidateCompanyBrand,removeCompanyLogo,uploadCompanyLogo,useCompanyBrand} from './branding';
@@ -157,6 +158,10 @@ function App(){
     {route==='finance-payables'&&<FinanceObligations side="AP" canWrite={can('PAYABLES_WRITE')} canSettle={can('PAYABLES_SETTLE')&&can('TREASURY_WRITE')&&can('FINANCE_POST')} canCompensate={can('PAYABLES_COMPENSATE')&&can('TREASURY_WRITE')&&can('FINANCE_POST')} onError={setError}/>}
     {route==='finance-letters-ar'&&<FinanceLetters side="AR" canWrite={can('LETTERS_WRITE')&&can('RECEIVABLES_WRITE')} canPay={can('LETTERS_SETTLE')&&can('RECEIVABLES_SETTLE')&&can('TREASURY_READ')&&can('TREASURY_WRITE')&&can('FINANCE_POST')} onError={setError}/>}
     {route==='finance-letters-ap'&&<FinanceLetters side="AP" canWrite={can('LETTERS_WRITE')&&can('PAYABLES_WRITE')} canPay={can('LETTERS_SETTLE')&&can('PAYABLES_SETTLE')&&can('TREASURY_READ')&&can('TREASURY_WRITE')&&can('FINANCE_POST')} onError={setError}/>}
+    {route==='hr-personnel'&&<PersonnelCenter canWrite={can('HR_WRITE')}
+      canAttendance={can('HR_ATTENDANCE_WRITE')} canIncidents={can('HR_INCIDENT_WRITE')}
+      canReview={can('HR_INCIDENT_REVIEW')} onError={setError}/>}
+
     {route==='module-catalog'&&can('ROLE_ADMIN')&&<ModuleCatalog authorities={auths} onNavigate={navigate}/>}
     {route==='quotes'&&<Quotations canWrite={can('QUOTES_WRITE')} canApprove={can('QUOTES_APPROVE')} canCreateOrder={can('ORDERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
     {route==='orders'&&<SalesOrders canWrite={can('ORDERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError} onTraceOrder={can('ORDERS_READ')?(id:string)=>navigate('order-traceability',id):undefined}/>}
