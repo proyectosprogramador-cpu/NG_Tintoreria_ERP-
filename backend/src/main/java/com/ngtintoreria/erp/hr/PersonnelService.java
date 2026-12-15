@@ -209,7 +209,7 @@ public class PersonnelService {
         String kind=allowed(input.contractType(),"Tipo de contrato",
             Set.of("INDEFINITE","FIXED_TERM","PART_TIME","OTHER"));
         LocalDate start=date(input.startDate(),"inicio del contrato");
-        if(start.isBefore((LocalDate)employee.get("hire_date")))
+        if(start.isBefore(LocalDate.parse(String.valueOf(employee.get("hire_date")))))
             throw new IllegalArgumentException("Contrato anterior al ingreso del trabajador");
         LocalDate end=input.endDate()==null?null:date(input.endDate(),"fin de contrato");
         if(end!=null&&end.isBefore(start))
