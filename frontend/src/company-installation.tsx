@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import './company-installation.css';
 
 type Row=Record<string,any>;
-type Props={canWrite:boolean;canReview:boolean;onError:(message:string)=>void;onNavigateCompany:()=>void};
+type Props={canWrite:boolean;canReview:boolean;canOpenCompany:boolean;onError:(message:string)=>void;onNavigateCompany:()=>void};
 type FormData={
   installationKey:string;taxRegime:string;laborRegime:string;accountingPlan:string;
   taxEvidenceReference:string;laborEvidenceReference:string;
@@ -43,7 +43,7 @@ function formFrom(c:Row):FormData{
  };
 }
 
-export function CompanyInstallation({canWrite,canReview,onError,onNavigateCompany}:Props){
+export function CompanyInstallation({canWrite,canReview,canOpenCompany,onError,onNavigateCompany}:Props){
  const [profile,setProfile]=useState<Row|null>(null);
  const [readiness,setReadiness]=useState<Row|null>(null);
  const [history,setHistory]=useState<Row[]>([]);
@@ -103,7 +103,7 @@ export function CompanyInstallation({canWrite,canReview,onError,onNavigateCompan
   <div className="enterprise-setup-grid">
    <section className="enterprise-setup-panel">
     <div className="enterprise-setup-section-title"><h3>Parámetros de la instalación</h3>
-     <button type="button" onClick={onNavigateCompany}>Abrir datos legales</button>
+     {canOpenCompany&&<button type="button" onClick={onNavigateCompany}>Abrir datos legales</button>}
     </div>
     <form className="enterprise-setup-form" onSubmit={save}>
      <label>Código interno de instalación *
