@@ -27,6 +27,7 @@ import {FinanceCenter} from './finance';
 import {FinanceObligations} from './finance-obligations';
 import {FinanceLetters} from './finance-letters';
 import {PersonnelCenter} from './personnel';
+import {CompanyInstallation} from './company-installation';
 import {ModuleCatalog} from './module-catalog';
 import {roadmapGroups,roadmapStatus,filterRoadmap} from './module-roadmap';
 import {invalidateCompanyBrand,removeCompanyLogo,uploadCompanyLogo,useCompanyBrand} from './branding';
@@ -177,6 +178,11 @@ function App(){
     {route==='costing'&&<IndustrialCosting canCalculate={can('COSTING_CALCULATE')} canConfig={can('COSTING_CONFIG')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
     {route==='inventory'&&<Inventory canMove={can('INVENTORY_MOVEMENTS')} canCreateItem={can('INVENTORY_ITEMS_WRITE')} canReserve={can('INVENTORY_RESERVE')} canRequestRead={can('PURCHASE_REQUESTS_READ')} canRequest={can('PURCHASE_REQUESTS_WRITE')} canApprove={can('PURCHASE_REQUESTS_APPROVE')} canPurchaseRead={can('PURCHASE_ORDERS_READ')} canPurchaseWrite={can('PURCHASE_ORDERS_WRITE')} canPurchaseApprove={can('PURCHASE_ORDERS_APPROVE')} canReceive={can('PURCHASE_RECEIPTS')} canSupplierRead={can('SUPPLIERS_READ')} canSupplierWrite={can('SUPPLIERS_WRITE')} canReportsExport={can('REPORTS_EXPORT')} onError={setError}/>}
     {route==='company'&&<Company canWrite={can('COMPANY_WRITE')} onError={setError}/>}
+    {route==='company-installation'&&<CompanyInstallation
+      canWrite={can('COMPANY_CONFIG_WRITE')}
+      canReview={can('COMPANY_CONFIG_REVIEW')}
+      onError={setError} canOpenCompany={can('COMPANY_READ')} onNavigateCompany={()=>navigate('company')}/>}
+
     {route==='imports'&&<DataImportCenter canWrite={can('DATA_IMPORT_WRITE')} onError={setError}/>}
     {route==='users'&&<Users canWrite={can('USERS_WRITE')} canSecurityManage={can('SECURITY_MANAGE')} onError={setError}/>}
     {route==='clients'&&<SimpleCrud kind="clients" title="Clientes" canWrite={can('CLIENTS_WRITE')} onError={setError}/>}

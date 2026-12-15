@@ -66,6 +66,9 @@ const navigation: NavigationGroup[] = [
   ]},
   {id: 'administration', label: 'Configuración', items: [
     {route: 'company', label: 'Datos de la empresa', permission: 'COMPANY_READ', help: 'Configure la identificación, el logo y los datos que aparecerán en los documentos de la empresa.', keywords: 'empresa razón social ruc identidad logo'},
+    {route: 'company-installation', label: 'Configuración y activación', permission: 'COMPANY_CONFIG_READ',
+      help: 'Declare regímenes fiscal y laboral, registre referencias de sustento y solicite revisión de la instalación. No se activan módulos por guardar esta información.',
+      keywords: 'empresa instalación configuración parámetros régimen tributario laboral contable revisión activación aislamiento'},
     {route: 'masters', label: 'Catálogos y máquinas', permission: 'MASTERS_READ', help: 'Configure telas, colores, procesos, acabados, unidades y máquinas. Verifique las capacidades antes de programar producción.', keywords: 'maestro catálogo máquina tela color proceso acabado unidad'},
     {route: 'users', label: 'Usuarios y roles', permission: 'USERS_READ', help: 'Asigne a cada persona los permisos necesarios para su trabajo y revise las cuentas activas.', keywords: 'usuario rol permiso acceso'},
     {route: 'security', label: 'Seguridad y respaldos', permission: 'SECURITY_READ', help: 'Revise la seguridad, las sesiones y los registros de respaldo disponibles para esta instalación.', keywords: 'seguridad respaldo backup sesión contraseña'},

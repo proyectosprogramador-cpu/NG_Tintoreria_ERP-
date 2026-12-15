@@ -43,7 +43,7 @@ test('all active modules have unique routes and implementation-backed permission
   const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
   const allRoutes = routes(groups);
   assert.equal(new Set(allRoutes).size, allRoutes.length);
-  assert.equal(allRoutes.length, 37);
+  assert.equal(allRoutes.length, 38);
   for (const group of groups) for (const item of group.items) {
     assert.ok(item.permission.endsWith('_READ') || item.permission === 'ROLE_ADMIN');
     assert.ok(item.help.length > 30);
@@ -96,4 +96,15 @@ test('HR module requires HR_READ and does not expose payroll in regular navigati
   assert.deepEqual(routes(hr),['hr-personnel']);
   assert.equal(availableRoute(warehouse,'hr-personnel'),false);
   assert.equal(availableRoute(hr,'payroll'),false);
+});
+
+test('real installation setup is limited to company configuration readers, with no payment or SUNAT access', () => {
+  const admin=visibleNavigation(new Set(['ROLE_ADMIN']));
+  const configOnly=visibleNavigation(new Set(['COMPANY_CONFIG_READ']));
+  const sales=visibleNavigation(new Set(['ORDERS_READ']));
+  assert.equal(availableRoute(admin,'company-installation'),true);
+  assert.deepEqual(routes(configOnly),['company-installation']);
+  assert.equal(availableRoute(sales,'company-installation'),false);
+  assert.equal(availableRoute(configOnly,'finance-ledger'),false);
+  assert.equal(availableRoute(configOnly,'sunat-invoices'),false);
 });
