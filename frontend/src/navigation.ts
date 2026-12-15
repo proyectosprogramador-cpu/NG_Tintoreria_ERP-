@@ -59,6 +59,11 @@ const navigation: NavigationGroup[] = [
     {route: 'finance-letters-ap', label: 'Letras por pagar', permission: 'LETTERS_READ', permissionsAll: ['PAYABLES_READ'], help: 'Gestione letras internas de proveedores vinculadas a cuentas por pagar, pagos, vencimientos y renovación sin duplicar obligaciones.', keywords: 'letras por pagar proveedores vencimientos pagos renovación cartera'},
     {route: 'finance-treasury', label: 'Cajas y bancos', permission: 'TREASURY_READ', help: 'Registre cajas y cuentas bancarias con cuentas contables asociadas. Los ingresos y egresos crean asientos; todavía no son transferencias bancarias reales.', keywords: 'tesorería caja banco efectivo ingreso egreso pago cobro movimiento'},
   ]},
+  {id: 'hr', label: 'Gestión de Personal', items: [
+    {route: 'hr-personnel', label: 'Trabajadores y asistencia', permission: 'HR_READ',
+      help: 'Registre los trabajadores, cargos, contratos, turnos, asistencia e incidencias con sus permisos. El módulo no calcula planillas ni genera documentos laborales oficiales.',
+      keywords: 'recursos humanos personal trabajadores rrhh cargos turnos contratos asistencia incidencias vacaciones permisos'},
+  ]},
   {id: 'administration', label: 'Configuración', items: [
     {route: 'company', label: 'Datos de la empresa', permission: 'COMPANY_READ', help: 'Configure la identificación, el logo y los datos que aparecerán en los documentos de la empresa.', keywords: 'empresa razón social ruc identidad logo'},
     {route: 'masters', label: 'Catálogos y máquinas', permission: 'MASTERS_READ', help: 'Configure telas, colores, procesos, acabados, unidades y máquinas. Verifique las capacidades antes de programar producción.', keywords: 'maestro catálogo máquina tela color proceso acabado unidad'},

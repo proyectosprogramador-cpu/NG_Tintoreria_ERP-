@@ -2,9 +2,9 @@ name: Render cloud - validacion previa
 
 on:
   pull_request:
-    branches: [cloud-full, feature/bank-reconciliation-cash-close-20261213]
-  push:
     branches: [cloud-full, feature/finance-letters-20261213]
+  push:
+    branches: [cloud-full, feature/hr-foundation-20261214]
 
 permissions:
   contents: read
@@ -86,6 +86,7 @@ jobs:
           python frontend/tests/finance-integrity.spec.py
           python frontend/tests/bank-cash-close.spec.py
           python frontend/tests/finance-letters.spec.py
+          python frontend/tests/personnel.spec.py
       - name: Conservar evidencia visual de catálogo
         if: always()
         uses: actions/upload-artifact@v4

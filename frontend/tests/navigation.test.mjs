@@ -43,7 +43,7 @@ test('all active modules have unique routes and implementation-backed permission
   const groups = visibleNavigation(new Set(['ROLE_ADMIN']));
   const allRoutes = routes(groups);
   assert.equal(new Set(allRoutes).size, allRoutes.length);
-  assert.equal(allRoutes.length, 36);
+  assert.equal(allRoutes.length, 37);
   for (const group of groups) for (const item of group.items) {
     assert.ok(item.permission.endsWith('_READ') || item.permission === 'ROLE_ADMIN');
     assert.ok(item.help.length > 30);
@@ -88,4 +88,12 @@ test('internal letters require their own permission together with the correct su
   assert.equal(availableRoute(visibleNavigation(new Set(['RECEIVABLES_READ'])),'finance-letters-ar'),false);
   assert.equal(availableRoute(ar,'finance-letters-ap'),false);
   assert.equal(availableRoute(visibleNavigation(new Set(['INVENTORY_READ'])),'finance-letters-ar'),false);
+});
+
+test('HR module requires HR_READ and does not expose payroll in regular navigation', () => {
+  const hr = visibleNavigation(new Set(['HR_READ']));
+  const warehouse = visibleNavigation(new Set(['INVENTORY_READ']));
+  assert.deepEqual(routes(hr),['hr-personnel']);
+  assert.equal(availableRoute(warehouse,'hr-personnel'),false);
+  assert.equal(availableRoute(hr,'payroll'),false);
 });
