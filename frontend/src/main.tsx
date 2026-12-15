@@ -181,7 +181,7 @@ function App(){
     {route==='company-installation'&&<CompanyInstallation
       canWrite={can('COMPANY_CONFIG_WRITE')}
       canReview={can('COMPANY_CONFIG_REVIEW')}
-      onError={setError} onNavigateCompany={()=>navigate('company')}/>}
+      onError={setError} canOpenCompany={can('COMPANY_READ')} onNavigateCompany={()=>navigate('company')}/>}
 
     {route==='imports'&&<DataImportCenter canWrite={can('DATA_IMPORT_WRITE')} onError={setError}/>}
     {route==='users'&&<Users canWrite={can('USERS_WRITE')} canSecurityManage={can('SECURITY_MANAGE')} onError={setError}/>}
