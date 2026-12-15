@@ -86,6 +86,7 @@ jobs:
           python frontend/tests/finance-integrity.spec.py
           python frontend/tests/bank-cash-close.spec.py
           python frontend/tests/finance-letters.spec.py
+          python frontend/tests/personnel.spec.py
       - name: Conservar evidencia visual de catálogo
         if: always()
         uses: actions/upload-artifact@v4
