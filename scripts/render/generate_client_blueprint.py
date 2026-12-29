@@ -64,7 +64,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"API privada: ng-{slug}-api")
     print(f"Frontend público: ng-{slug}-web")
     print(f"PostgreSQL privado: ng-{slug}-db (ng_{slug.replace('-', '_')})")
-    print(f"Archivo Blueprint: {target.relative_to(ROOT)}")
+    try:
+        shown = str(target.relative_to(ROOT))
+    except ValueError:
+        shown = str(target)
+    print(f"Archivo Blueprint: {shown}")
     if args.check:
         print("Modo verificación: no se creó ningún archivo ni servicio.")
         return 0
