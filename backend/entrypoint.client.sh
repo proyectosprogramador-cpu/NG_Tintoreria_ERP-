@@ -9,7 +9,20 @@ set -eu
 : "${ERP_JWT_SECRET:?ERP_JWT_SECRET no configurado}"
 : "${ERP_BOOTSTRAP_ADMIN_EMAIL:?Administrador sin correo}"
 : "${ERP_BOOTSTRAP_ADMIN_PASSWORD:?Contraseña inicial requerida}"
-: "${ERP_API_SENTINEL:=independent-instance}"
+: "${ERP_EXPECTED_DB_NAME:?ERP_EXPECTED_DB_NAME no configurado}"
+: "${ERP_PUBLIC_BASE_URL:?URL pública del cliente requerida}"
+if [ "${SPRING_PROFILES_ACTIVE:-}" != "prod" ]; then
+  echo "ERROR: esta instalación no puede iniciar en perfil demo." >&2
+  exit 1
+fi
+if [ "$DB_NAME" != "$ERP_EXPECTED_DB_NAME" ]; then
+  echo "ERROR: la base de datos no corresponde a la instalación declarada." >&2
+  exit 1
+fi
+case "$ERP_PUBLIC_BASE_URL" in
+  https://*.onrender.com|https://*.*) ;;
+  *) echo "ERROR: configure una URL pública HTTPS propia del cliente." >&2; exit 1;;
+esac
 if [ "$DB_HOST" = "ng_tintoreria_db" ] || [ "$DB_NAME" = "ng_tintoreria" ]; then
   echo "ERROR: se rechazó una configuración que puede apuntar a otra instalación." >&2
   exit 1
