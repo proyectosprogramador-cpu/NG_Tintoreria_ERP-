@@ -1,0 +1,27 @@
+name: NG ERP - smoke HTTP publico y rutas protegidas
+
+on:
+  pull_request:
+    branches: [cloud-full]
+    paths:
+      - 'scripts/render/check_live_runtime.py'
+      - '.github/workflows/render-live-smoke.yml'
+  push:
+    branches: [feature/diagnostico-runtime-render-20261229]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-readonly:
+    name: Comprobar Render en lectura sin login
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verificar HTTPS, backend, frontend y acceso restringido
+        run: python scripts/render/check_live_runtime.py
