@@ -1,0 +1,93 @@
+# PLANTILLA: copiar y cambiar 'cliente-ejemplo' antes de crear UN Blueprint nuevo.
+# NO sincronizar este archivo sobre servicios existentes de Qromotex.
+# Una instalación = un frontend, un backend PRIVADO y una BD independientes.
+# Los módulos de Finanzas, RR.HH. y SUNAT que no estén aprobados siguen bloqueados.
+services:
+  - type: pserv
+    name: ng-cliente-ejemplo-api
+    runtime: docker
+    plan: starter
+    region: virginia
+    branch: cloud-full
+    autoDeployTrigger: off
+    rootDir: backend
+    dockerfilePath: ./Dockerfile.client
+    dockerContext: .
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_HOST
+        fromDatabase:
+          name: ng-cliente-ejemplo-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: ng-cliente-ejemplo-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: ng-cliente-ejemplo-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: ng-cliente-ejemplo-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: ng-cliente-ejemplo-db
+          property: password
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: ERP_JWT_SECRET
+        generateValue: true
+      - key: ERP_BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: ERP_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: ERP_BOOTSTRAP_ADMIN_NAME
+        sync: false
+      - key: ERP_PUBLIC_BASE_URL
+        sync: false
+      - key: ERP_STORAGE_ROOT
+        value: /app/data/files
+      - key: COPILOT_NOTIFY_ENABLED
+        value: "false"
+      - key: COPILOT_NOTIFY_DRY_RUN
+        value: "true"
+      - key: COPILOT_LLM_ENABLED
+        value: "false"
+    disk:
+      name: ng-cliente-ejemplo-files
+      mountPath: /app/data/files
+      sizeGB: 5
+
+  - type: web
+    name: ng-cliente-ejemplo-web
+    runtime: docker
+    plan: starter
+    region: virginia
+    branch: cloud-full
+    autoDeployTrigger: off
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile.client
+    dockerContext: .
+    healthCheckPath: /__health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: ERP_API_HOSTPORT
+        fromService:
+          type: pserv
+          name: ng-cliente-ejemplo-api
+          property: hostport
+
+databases:
+  - name: ng-cliente-ejemplo-db
+    plan: 0.1c-256mb
+    region: virginia
+    postgresMajorVersion: "16"
+    databaseName: ng_cliente_ejemplo
+    user: ng_cliente_ejemplo_user
+    ipAllowList: []
