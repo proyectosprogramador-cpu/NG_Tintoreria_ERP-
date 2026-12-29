@@ -9,7 +9,7 @@ services:
     plan: starter
     region: virginia
     branch: cloud-full
-    autoDeployTrigger: off
+    autoDeployTrigger: "off"
     rootDir: backend
     dockerfilePath: ./Dockerfile.client
     dockerContext: .
@@ -71,7 +71,7 @@ services:
     plan: starter
     region: virginia
     branch: cloud-full
-    autoDeployTrigger: off
+    autoDeployTrigger: "off"
     rootDir: frontend
     dockerfilePath: ./Dockerfile.client
     dockerContext: .
