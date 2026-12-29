@@ -50,6 +50,8 @@ services:
         sync: false
       - key: ERP_PUBLIC_BASE_URL
         sync: false
+      - key: ERP_EXPECTED_DB_NAME
+        value: ng_cliente_ejemplo
       - key: ERP_STORAGE_ROOT
         value: /app/data/files
       - key: COPILOT_NOTIFY_ENABLED
