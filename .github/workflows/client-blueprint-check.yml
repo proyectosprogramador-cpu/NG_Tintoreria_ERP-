@@ -1,0 +1,36 @@
+name: Cliente nuevo - validar aislamiento Render Blueprint
+
+on:
+  pull_request:
+    branches: [cloud-full]
+    paths:
+      - 'deploy/cliente-ejemplo/**'
+      - 'frontend/Dockerfile.client'
+      - 'frontend/nginx.client.conf'
+      - 'backend/Dockerfile.client'
+      - 'backend/entrypoint.client.sh'
+      - 'scripts/render/**'
+      - '.github/workflows/client-blueprint-check.yml'
+  push:
+    branches: [feature/plantilla-render-por-tintoreria-20261229]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-blueprint:
+    name: Python + YAML + rutas internas por empresa
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar validador YAML
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.2
+      - name: Validar plantilla y dos clientes ficticios
+        run: python -m unittest discover -s scripts/render/tests -p 'test_*.py' -v
+      - name: Comprobar shell del backend para discos persistentes
+        run: sh -n backend/entrypoint.client.sh
+      - name: Comprobar generador sin crear recursos
+        run: python scripts/render/generate_client_blueprint.py --slug tintoreria-ficticia --check
